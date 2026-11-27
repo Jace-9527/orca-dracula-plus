@@ -1,0 +1,290 @@
+/* Based on /Users/trustasia/MyProfile/goland/dracula-markdown.css */
+/* Background follows Orca's active editor surface (Dracula #282a36) for visual consistency. */
+
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--orca-editor-surface, #282a36);
+  color: #abb2bf;
+}
+
+body {
+  font-family: "JetBrains Mono", var(--orca-font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: 14.5px;
+  line-height: 1.65;
+  padding: 24px 32px 64px;
+}
+
+.markdown-root {
+  max-width: 920px;
+  margin: 0 auto;
+  overflow-wrap: break-word;
+}
+
+.markdown-root > :first-child {
+  margin-top: 0;
+}
+
+/* Headings */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 600;
+  line-height: 1.35;
+  margin-top: 22px;
+  margin-bottom: 12px;
+}
+
+h1 {
+  font-size: 1.8em;
+  color: #e06c75;
+  border-bottom: 1px solid #3e4451;
+  padding-bottom: 6px;
+}
+
+h2 {
+  font-size: 1.4em;
+  color: #e5c07b;
+  border-bottom: 1px solid #2c313a;
+  padding-bottom: 4px;
+}
+
+h3 {
+  font-size: 1.2em;
+  color: #61afef;
+}
+
+h4 {
+  font-size: 1.05em;
+  color: #98c379;
+}
+
+h5 {
+  font-size: 0.98em;
+  color: #c678dd;
+}
+
+h6 {
+  font-size: 0.92em;
+  color: #828997;
+}
+
+/* Text & inline elements */
+p {
+  margin: 0.75em 0;
+}
+
+strong,
+b {
+  color: #d19a66;
+  font-weight: 600;
+}
+
+em,
+i {
+  color: #e5c07b;
+}
+
+del {
+  color: #828997;
+}
+
+a {
+  color: #61afef;
+  text-decoration: underline;
+  text-decoration-color: rgba(97, 175, 239, 0.45);
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+}
+
+a:hover {
+  text-decoration-color: #61afef;
+}
+
+a code,
+a strong {
+  color: inherit;
+}
+
+/* Inline code */
+code {
+  font-family: "JetBrains Mono", var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  background-color: #2c313a;
+  color: #98c379;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+
+/* Code blocks */
+pre {
+  position: relative;
+  background-color: #1e2227;
+  border: 1px solid #282c34;
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin: 14px 0;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+
+pre code {
+  color: #abb2bf;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.92em;
+}
+
+.code-copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: inherit;
+  color: #828997;
+  background: #2c313a;
+  border: 1px solid #3e4451;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+pre:hover .code-copy-btn,
+.code-copy-btn:focus-visible {
+  opacity: 1;
+}
+
+.code-copy-btn:hover {
+  color: #f8f8f2;
+  border-color: #61afef;
+}
+
+/* Blockquote */
+blockquote {
+  border-left: 4px solid #98c379;
+  background-color: #282c34;
+  padding: 8px 16px;
+  color: #828997;
+  margin: 12px 0;
+  border-radius: 0 6px 6px 0;
+}
+
+blockquote > :first-child {
+  margin-top: 0;
+}
+
+blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+/* Lists */
+ul,
+ol {
+  margin: 0.65em 0;
+  padding-left: 1.75em;
+}
+
+li {
+  margin: 0.25em 0;
+}
+
+li > input[type="checkbox"] {
+  accent-color: #98c379;
+  margin-right: 6px;
+}
+
+/* Horizontal rule */
+hr {
+  border: none;
+  border-top: 1px solid #3e4451;
+  margin: 24px 0;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 0.94em;
+}
+
+th,
+td {
+  border: 1px solid #3e4451;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+th {
+  background-color: #2c313a;
+  color: #e5c07b;
+  font-weight: 600;
+}
+
+tr:nth-child(even) td {
+  background-color: rgba(44, 49, 58, 0.35);
+}
+
+/* Images */
+img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+/* Mermaid diagrams (from dracula-markdown.css) */
+.mermaid,
+svg[id^="mermaid-"] {
+  background-color: #1e2227 !important;
+  border: 1px solid #282c34 !important;
+  border-radius: 6px !important;
+  padding: 16px !important;
+  margin: 14px 0;
+  overflow-x: auto;
+}
+
+.mermaid svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid .node rect,
+.mermaid .node circle,
+.mermaid .node polygon {
+  fill: #2c313a !important;
+  stroke: #61afef !important;
+  stroke-width: 1.5px !important;
+}
+
+.mermaid-error {
+  color: #e06c75;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+/* Lightweight code syntax highlight palette (One Dark) */
+.tok-comment { color: #828997; font-style: italic; }
+.tok-keyword { color: #c678dd; }
+.tok-string { color: #98c379; }
+.tok-number { color: #d19a66; }
+.tok-type { color: #e5c07b; }
+.tok-func { color: #61afef; }
+.tok-prop { color: #e06c75; }
