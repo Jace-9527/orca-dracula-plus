@@ -1,65 +1,81 @@
 # Orca Dracula Plus
 
-基于 Orca 官方 **Dracula** 主题增强的二合一插件，同时提供：
+**English** | [简体中文](./README.zh-CN.md)
 
-1. **应用与编辑器主题（`Dracula Plus`）**
-   - 保留 Orca 官方 Dracula 的明亮度与整体配色（`#282a36` 画布、`#f8f8f2` 正文、`#bd93f9` 主色）
-   - 为 **Chat 对话框中的 Markdown** 增强着色：橙色粗体（`#d19a66`）、绿色行内代码（`#98c379` / `#343746`）、深灰代码块（`#21222c`）、蓝色链接（`#61afef`）
-   - 为 **Markdown 源码模式** 增强标题、粗体、斜体、行内代码、链接和引用的语法高亮
+An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an app/editor theme with a custom Markdown preview renderer.
 
-2. **自定义 Markdown 预览视图（`Dracula Preview`）**
-   - 为 `.md` / `.markdown` 文件提供独立的沙箱预览视图（完全离线，内置 `marked` 与 `mermaid`）
-   - 支持 `h1`–`h4` 分级彩色标题、橙色粗体、绿色行内代码、代码块高亮与一键复制、表格、引用块、Mermaid 图表与锚点跳转
+## Features
 
-## 目录结构
+### 1. App & Editor Theme (`Dracula Plus`)
+- Keeps Orca's official **Dracula** brightness and UI palette (`#282a36` canvas, `#f8f8f2` foreground, `#bd93f9` accent).
+- Adds colored **Markdown in Agent Chat**:
+  - Bold text: `#d19a66` (warm orange)
+  - Inline code: `#98c379` on `#343746`
+  - Code blocks: `#21222c` surface
+  - Links: `#61afef`
+- Enhances **Markdown Source Mode** syntax highlighting for headings, bold, italic, inline code, links, and blockquotes.
+
+### 2. Custom Markdown Preview (`Dracula Preview`)
+- Isolated sandboxed preview for `.md` and `.markdown` files — 100% offline with bundled `marked` and `mermaid`.
+- Colored heading hierarchy:
+  - `H1`: `#e06c75` · `H2`: `#e5c07b` · `H3`: `#61afef` · `H4`: `#98c379` · `H5`: `#c678dd`
+- Styled bold text, inline code, fenced code blocks with syntax highlighting & one-click copy, blockquotes, GFM tables, task lists, anchor links, and Mermaid diagrams.
+
+## Project Structure
 
 ```text
 orca-dracula-plus/
-├── orca-plugin.json              # 插件清单（同时声明 theme 与 customEditor）
+├── orca-plugin.json              # Plugin manifest (theme + customEditor)
 ├── themes/
-│   └── dracula-plus.json         # App Theme + 编辑器语法配色
+│   └── dracula-plus.json         # App theme & editor syntax colors
 └── editor/
-    ├── index.html                # 自定义预览入口
-    ├── app.js                    # Markdown / Mermaid 渲染逻辑
-    ├── dracula-markdown.css      # 预览样式（可直接修改）
+    ├── index.html                # Custom preview entry
+    ├── app.js                    # Markdown & Mermaid renderer
+    ├── dracula-markdown.css      # Preview stylesheet (customizable)
     └── vendor/
         ├── marked.esm.js
         └── mermaid.min.js
 ```
 
-## 安装
+## Installation
 
-> 包含 `customEditors`（`sandboxed-ui`），首次安装需要按 Orca 提示使用 `--approve <fingerprint>` 确认指纹。
+> Because this plugin includes a `customEditors` view (`sandboxed-ui`), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
 
-### 从本地目录安装
-
-```bash
-/Applications/Orca.app/Contents/Resources/bin/orca plugin install /Users/trustasia/code/jace/orca-dracula-plus
-```
-
-### 从 GitHub 安装
+### Install from GitHub
 
 ```bash
-/Applications/Orca.app/Contents/Resources/bin/orca plugin install Jace-9527/orca-dracula-plus
+orca plugin install Jace-9527/orca-dracula-plus
 ```
 
-按命令行输出的 `--approve <fingerprint>` 再执行一次即可完成安装。
-
-## 使用方法
-
-1. **启用主题**：打开 Orca **Settings → Appearance**，将深色主题（及代码编辑器主题）选择为 **Dracula Plus**。
-   - 若 Chat 设置中勾选了 **Match terminal theme**，请关闭以显示自定义 Chat Markdown 配色。
-2. **使用 Markdown 预览**：打开任意 `.md` 文件，在编辑器顶部视图切换栏选择 **Dracula Preview**。
-
-## 修改样式与更新
-
-- 修改 Chat / 整体主题色：编辑 `themes/dracula-plus.json`
-- 修改 `.md` 预览样式：编辑 `editor/dracula-markdown.css`
-
-修改后校验并刷新安装：
+### Install from a Local Folder
 
 ```bash
-/Applications/Orca.app/Contents/Resources/bin/orca plugin validate /Users/trustasia/code/jace/orca-dracula-plus
-/Applications/Orca.app/Contents/Resources/bin/orca plugin check /Users/trustasia/code/jace/orca-dracula-plus
-/Applications/Orca.app/Contents/Resources/bin/orca plugin update local.orca-dracula-plus
+orca plugin install /path/to/orca-dracula-plus
 ```
+
+Follow the CLI prompt and re-run with the printed `--approve <fingerprint>` to finish installation.
+
+## Usage
+
+1. **Enable the Theme**
+   - Open Orca **Settings → Appearance** and select **Dracula Plus** for the dark app theme (and optionally the code editor theme).
+   - If **Match terminal theme** is enabled in Chat appearance settings, turn it off so the custom chat Markdown colors take effect.
+2. **Use the Markdown Preview**
+   - Open any `.md` or `.markdown` file and choose **Dracula Preview** from the view switcher in the top toolbar.
+
+## Customization
+
+- **App / Chat / Source theme colors**: edit `themes/dracula-plus.json`
+- **Markdown preview styles**: edit `editor/dracula-markdown.css`
+
+Validate and update after making local edits:
+
+```bash
+orca plugin validate /path/to/orca-dracula-plus
+orca plugin check /path/to/orca-dracula-plus
+orca plugin update local.orca-dracula-plus
+```
+
+## License
+
+[MIT](./LICENSE)

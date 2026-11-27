@@ -1,0 +1,81 @@
+# Orca Dracula Plus
+
+[English](./README.md) | **简体中文**
+
+基于 Orca 官方 **Dracula** 主题增强的二合一插件，同时提供应用/编辑器主题与自定义 Markdown 预览视图。
+
+## 功能特性
+
+### 1. 应用与编辑器主题（`Dracula Plus`）
+- 保留 Orca 官方 **Dracula** 的明亮度与界面配色（`#282a36` 画布、`#f8f8f2` 正文、`#bd93f9` 主色）。
+- 增强 **Chat 对话框中的 Markdown 配色**：
+  - 粗体文字：`#d19a66`（暖橙色）
+  - 行内代码：字 `#98c379` / 底 `#343746`
+  - 代码块底色：`#21222c`
+  - 链接：`#61afef`
+- 增强 **Markdown 源码模式**下标题、粗体、斜体、行内代码、链接与引用的语法高亮。
+
+### 2. 自定义 Markdown 预览视图（`Dracula Preview`）
+- 为 `.md` / `.markdown` 文件提供隔离沙箱预览视图，内置 `marked` 与 `mermaid`，完全离线运行。
+- 分级彩色标题：
+  - `H1`：`#e06c75` · `H2`：`#e5c07b` · `H3`：`#61afef` · `H4`：`#98c379` · `H5`：`#c678dd`
+- 支持橙色粗体、绿色行内代码、代码块高亮与一键复制、引用块、GFM 表格、任务列表、页内锚点跳转以及 Mermaid 图表渲染。
+
+## 目录结构
+
+```text
+orca-dracula-plus/
+├── orca-plugin.json              # 插件清单（同时声明 theme 与 customEditor）
+├── themes/
+│   └── dracula-plus.json         # App 主题与编辑器语法配色
+└── editor/
+    ├── index.html                # 自定义预览入口
+    ├── app.js                    # Markdown / Mermaid 渲染逻辑
+    ├── dracula-markdown.css      # 预览样式表（可直接自定义）
+    └── vendor/
+        ├── marked.esm.js
+        └── mermaid.min.js
+```
+
+## 安装方式
+
+> 因插件包含自定义编辑器视图（`sandboxed-ui`），首次安装需按 Orca 提示通过 `--approve <fingerprint>` 确认指纹。
+
+### 从 GitHub 安装
+
+```bash
+orca plugin install Jace-9527/orca-dracula-plus
+```
+
+### 从本地目录安装
+
+```bash
+orca plugin install /path/to/orca-dracula-plus
+```
+
+按终端提示带上生成的 `--approve <fingerprint>` 重新执行一次即可完成安装。
+
+## 使用方法
+
+1. **启用主题**
+   - 打开 Orca **Settings → Appearance（外观）**，将深色应用主题（以及代码编辑器主题）选择为 **Dracula Plus**。
+   - 如果 Chat 外观设置中开启了 **Match terminal theme（跟随终端主题）**，请关闭该项以显示自定义 Chat Markdown 配色。
+2. **使用 Markdown 预览**
+   - 打开任意 `.md` 或 `.markdown` 文件，在编辑器顶部视图切换栏选择 **Dracula Preview** 即可。
+
+## 自定义样式与更新
+
+- 修改应用 / Chat / 源码配色：编辑 `themes/dracula-plus.json`
+- 修改 `.md` 预览样式：编辑 `editor/dracula-markdown.css`
+
+本地修改完成后校验并更新插件：
+
+```bash
+orca plugin validate /path/to/orca-dracula-plus
+orca plugin check /path/to/orca-dracula-plus
+orca plugin update local.orca-dracula-plus
+```
+
+## 开源协议
+
+[MIT](./LICENSE)
