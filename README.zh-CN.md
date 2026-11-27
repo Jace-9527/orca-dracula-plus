@@ -4,6 +4,16 @@
 
 基于 Orca 官方 **Dracula** 主题增强的二合一插件，同时提供应用/编辑器主题与自定义 Markdown 预览视图。
 
+## 效果预览
+
+### Chat 对话区（`Dracula Plus`）
+
+![Chat 对话区效果图](./images/chat-preview.png)
+
+### Markdown 文档预览（`Dracula Preview`）
+
+![Markdown 预览效果图](./images/markdown-preview.jpg)
+
 ## 功能特性
 
 ### 1. 应用与编辑器主题（`Dracula Plus`）

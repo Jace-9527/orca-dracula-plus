@@ -4,6 +4,16 @@
 
 An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an app/editor theme with a custom Markdown preview renderer.
 
+## Preview
+
+### Agent Chat (`Dracula Plus`)
+
+![Agent Chat Preview](./images/chat-preview.png)
+
+### Markdown Preview (`Dracula Preview`)
+
+![Markdown Preview](./images/markdown-preview.jpg)
+
 ## Features
 
 ### 1. App & Editor Theme (`Dracula Plus`)
