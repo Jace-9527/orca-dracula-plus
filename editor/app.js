@@ -1,4 +1,11 @@
 import { marked } from './vendor/marked.esm.js'
+import { extractFrontmatter, parseFrontmatterEntries } from './frontmatter.js'
+
+/** Header label displayed on the collapsible frontmatter properties card. */
+const FRONTMATTER_TITLE = 'Frontmatter'
+
+/** Empty placeholder shown when a frontmatter key has no assigned value. */
+const FRONTMATTER_EMPTY_VALUE = '—'
 
 const contentEl = document.getElementById('content')
 
@@ -133,14 +140,77 @@ function attachCopyButtons(root) {
   }
 }
 
+/**
+ * Builds a collapsible frontmatter properties card for the top of a Markdown document.
+ * Falls back to a raw monospace block when the YAML uses complex nested structures.
+ *
+ * @param {string} rawYaml - Raw YAML content extracted from the document frontmatter.
+ * @returns {HTMLDetailsElement} Rendered collapsible frontmatter card element.
+ */
+function buildFrontmatterCard(rawYaml) {
+  const details = document.createElement('details')
+  details.open = true
+  details.className = 'frontmatter-card'
+
+  const summary = document.createElement('summary')
+  summary.className = 'frontmatter-summary'
+  summary.textContent = FRONTMATTER_TITLE
+  details.appendChild(summary)
+
+  const entries = parseFrontmatterEntries(rawYaml)
+  if (!entries) {
+    const pre = document.createElement('pre')
+    pre.className = 'frontmatter-raw'
+    pre.textContent = rawYaml
+    details.appendChild(pre)
+    return details
+  }
+
+  const list = document.createElement('dl')
+  list.className = 'frontmatter-list'
+
+  for (const entry of entries) {
+    const dt = document.createElement('dt')
+    dt.className = 'frontmatter-key'
+    dt.textContent = entry.key
+
+    const dd = document.createElement('dd')
+    dd.className = 'frontmatter-value'
+
+    if (entry.isList && entry.values.length > 0) {
+      const chips = document.createElement('div')
+      chips.className = 'frontmatter-chips'
+      for (const item of entry.values) {
+        const chip = document.createElement('span')
+        chip.className = 'frontmatter-chip'
+        chip.textContent = item
+        chips.appendChild(chip)
+      }
+      dd.appendChild(chips)
+    } else {
+      dd.textContent = entry.values[0] ?? FRONTMATTER_EMPTY_VALUE
+    }
+
+    list.append(dt, dd)
+  }
+
+  details.appendChild(list)
+  return details
+}
+
 let renderSeq = 0
 
 async function renderMarkdown(markdownText) {
   const seq = ++renderSeq
-  const html = marked.parse(markdownText || '')
+  const { raw: frontmatterRaw, body } = extractFrontmatter(markdownText || '')
+  const html = marked.parse(body)
   const wrapper = document.createElement('div')
   wrapper.innerHTML = typeof html === 'string' ? html : ''
   sanitizeTree(wrapper)
+
+  if (frontmatterRaw !== null && frontmatterRaw.trim().length > 0) {
+    wrapper.prepend(buildFrontmatterCard(frontmatterRaw))
+  }
 
   // Assign stable slug IDs to headings so #anchor links jump smoothly
   const seenIds = new Map()

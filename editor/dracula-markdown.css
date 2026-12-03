@@ -280,6 +280,101 @@ svg[id^="mermaid-"] {
   margin-bottom: 6px;
 }
 
+/* YAML Frontmatter properties card */
+.frontmatter-card {
+  background-color: #1e2227;
+  border: 1px solid #3e4451;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin: 0 0 20px;
+}
+
+.frontmatter-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #828997;
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.frontmatter-summary::-webkit-details-marker {
+  display: none;
+}
+
+.frontmatter-summary::before {
+  content: "▸";
+  font-size: 11px;
+  color: #61afef;
+  transition: transform 0.12s ease;
+}
+
+.frontmatter-card[open] > .frontmatter-summary::before {
+  transform: rotate(90deg);
+}
+
+.frontmatter-card[open] > .frontmatter-summary {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #2c313a;
+}
+
+.frontmatter-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.frontmatter-key {
+  color: #61afef;
+  font-weight: 600;
+}
+
+.frontmatter-key::after {
+  content: ":";
+  color: #828997;
+}
+
+.frontmatter-value {
+  margin: 0;
+  color: #abb2bf;
+  overflow-wrap: anywhere;
+}
+
+.frontmatter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.frontmatter-chip {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background-color: #2c313a;
+  color: #98c379;
+  font-size: 12px;
+}
+
+.frontmatter-raw {
+  margin: 0;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: #abb2bf;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
 /* Lightweight code syntax highlight palette (One Dark) */
 .tok-comment { color: #828997; font-style: italic; }
 .tok-keyword { color: #c678dd; }

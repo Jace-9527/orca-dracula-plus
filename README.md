@@ -83,7 +83,7 @@ Validate and update after making local edits:
 ```bash
 orca plugin validate /path/to/orca-dracula-plus
 orca plugin check /path/to/orca-dracula-plus
-orca plugin update local.orca-dracula-plus
+orca plugin update local.dracula-plus
 ```
 
 ## License

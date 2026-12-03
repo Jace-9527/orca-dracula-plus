@@ -1,7 +1,7 @@
 {
   "manifestVersion": 2,
-  "id": "orca-dracula-plus",
-  "name": "Orca Dracula Plus",
+  "id": "dracula-plus",
+  "name": "Dracula Plus",
   "version": "1.0.0",
   "execution": "sandboxed-ui",
   "pluginApi": 1,
