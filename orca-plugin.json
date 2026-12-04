@@ -3,9 +3,10 @@
   "id": "dracula-plus",
   "name": "Dracula Plus",
   "version": "1.0.0",
-  "execution": "sandboxed-ui",
+  "execution": "trusted-worker",
+  "main": "worker/main.ts",
   "pluginApi": 1,
-  "description": "Orca official Dracula theme enhanced with colored Markdown in chat & source editor, plus a custom .md/.markdown preview with One Dark styling and Mermaid support.",
+  "description": "Orca official Dracula theme enhanced with colored Markdown in chat & source editor, plus a custom .md/.markdown preview with One Dark styling, Mermaid support, and vector PDF export.",
   "license": "MIT",
   "repository": "https://github.com/Jace-9527/orca-dracula-plus",
   "engines": {

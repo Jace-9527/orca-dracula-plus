@@ -26,22 +26,31 @@ An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an
 - Enhances **Markdown Source Mode** syntax highlighting for headings, bold, italic, inline code, links, and blockquotes.
 
 ### 2. Custom Markdown Preview (`Dracula Preview`)
-- Isolated sandboxed preview for `.md` and `.markdown` files — 100% offline with bundled `marked` and `mermaid`.
+- Isolated preview for `.md` and `.markdown` files — 100% offline with bundled `marked` and `mermaid`.
 - Colored heading hierarchy:
   - `H1`: `#e06c75` · `H2`: `#e5c07b` · `H3`: `#61afef` · `H4`: `#98c379` · `H5`: `#c678dd`
+- Renders YAML Frontmatter as a collapsible properties card.
 - Styled bold text, inline code, fenced code blocks with syntax highlighting & one-click copy, blockquotes, GFM tables, task lists, anchor links, and Mermaid diagrams.
+- Built-in floating export toolbar:
+  - **Export PDF**: generates a selectable-text vector A4 PDF (dark Dracula theme + crisp Mermaid SVGs) using local headless Chrome/Edge/Brave/Chromium (`ORCA_PDF_CHROME_PATH` optional override).
+  - **Export HTML**: saves a self-contained offline HTML file with inline CSS and rendered Mermaid diagrams.
 
 ## Project Structure
 
 ```text
 orca-dracula-plus/
-├── orca-plugin.json              # Plugin manifest (theme + customEditor)
+├── orca-plugin.json              # Plugin manifest (theme + customEditor + worker)
 ├── themes/
 │   └── dracula-plus.json         # App theme & editor syntax colors
+├── worker/
+│   ├── main.ts                   # Chunked HTML-to-PDF RPC worker
+│   └── chrome-pdf.ts             # Local headless Chromium vector PDF renderer
 └── editor/
-    ├── index.html                # Custom preview entry
-    ├── app.js                    # Markdown & Mermaid renderer
-    ├── dracula-markdown.css      # Preview stylesheet (customizable)
+    ├── index.html                # Custom preview entry & export toolbar
+    ├── app.js                    # Markdown, Mermaid & export controller
+    ├── frontmatter.js            # YAML frontmatter parser
+    ├── export.js                 # Standalone HTML & transfer helpers
+    ├── dracula-markdown.css      # Preview & @media print stylesheet
     └── vendor/
         ├── marked.esm.js
         └── mermaid.min.js
@@ -49,7 +58,7 @@ orca-dracula-plus/
 
 ## Installation
 
-> Because this plugin includes a `customEditors` view (`sandboxed-ui`), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
+> Because this plugin runs a `trusted-worker` (to invoke local headless Chromium for vector PDF export), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
 
 ### Install from GitHub
 

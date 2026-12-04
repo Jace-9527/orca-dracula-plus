@@ -1,5 +1,17 @@
 import { marked } from './vendor/marked.esm.js'
 import { extractFrontmatter, parseFrontmatterEntries } from './frontmatter.js'
+import {
+  DEFAULT_TRANSFER_CHUNK_CHARS,
+  HTML_EXPORT_EXTENSION,
+  HTML_EXPORT_MIME_TYPE,
+  PDF_EXPORT_EXTENSION,
+  PDF_EXPORT_MIME_TYPE,
+  base64ToUint8Array,
+  buildStandaloneHtml,
+  deriveExportFilename,
+  deriveExportTitle,
+  splitStringChunks
+} from './export.js'
 
 /** Header label displayed on the collapsible frontmatter properties card. */
 const FRONTMATTER_TITLE = 'Frontmatter'
@@ -7,7 +19,32 @@ const FRONTMATTER_TITLE = 'Frontmatter'
 /** Empty placeholder shown when a frontmatter key has no assigned value. */
 const FRONTMATTER_EMPTY_VALUE = '—'
 
+/** Relative path to the preview stylesheet bundled alongside the editor HTML. */
+const PREVIEW_CSS_PATH = './dracula-markdown.css'
+
+/** Duration in milliseconds to display transient button status feedback. */
+const BUTTON_FEEDBACK_MS = 2000
+
+/** DOM selectors stripped from exported artifacts because they are interactive preview chrome. */
+const EXPORT_STRIP_SELECTORS = ['.code-copy-btn', '.preview-toolbar']
+
+/** Worker RPC method names matching `worker/main.ts`. */
+const PDF_WORKER_METHODS = {
+  begin: 'pdf.begin',
+  appendHtml: 'pdf.appendHtml',
+  render: 'pdf.render',
+  readChunk: 'pdf.readChunk',
+  cleanup: 'pdf.cleanup'
+}
+
 const contentEl = document.getElementById('content')
+const exportPdfBtn = document.getElementById('btn-export-pdf')
+const exportHtmlBtn = document.getElementById('btn-export-html')
+
+let cachedCssText = null
+let latestFrontmatterEntries = null
+let activeRenderPromise = Promise.resolve()
+let pendingPdfSave = null
 
 marked.setOptions({
   gfm: true,
@@ -203,6 +240,10 @@ let renderSeq = 0
 async function renderMarkdown(markdownText) {
   const seq = ++renderSeq
   const { raw: frontmatterRaw, body } = extractFrontmatter(markdownText || '')
+  latestFrontmatterEntries =
+    frontmatterRaw !== null && frontmatterRaw.trim().length > 0
+      ? parseFrontmatterEntries(frontmatterRaw)
+      : null
   const html = marked.parse(body)
   const wrapper = document.createElement('div')
   wrapper.innerHTML = typeof html === 'string' ? html : ''
@@ -291,13 +332,262 @@ contentEl?.addEventListener('click', (event) => {
   }
 })
 
+/**
+ * Loads the bundled preview stylesheet text once for standalone HTML export.
+ * Falls back to serializing loaded `document.styleSheets` if fetch is unavailable.
+ *
+ * @returns {Promise<string>} Stylesheet text.
+ */
+async function loadPreviewCssText() {
+  if (cachedCssText !== null) {
+    return cachedCssText
+  }
+  try {
+    const response = await fetch(PREVIEW_CSS_PATH)
+    if (response.ok) {
+      cachedCssText = await response.text()
+      return cachedCssText
+    }
+  } catch {
+    // Fall back to reading already-loaded stylesheet rules below.
+  }
+  const rules = []
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      for (const rule of Array.from(sheet.cssRules)) {
+        rules.push(rule.cssText)
+      }
+    } catch {
+      // Ignore unreadable stylesheets.
+    }
+  }
+  cachedCssText = rules.join('\n')
+  return cachedCssText
+}
+
+/**
+ * Temporarily updates a toolbar button label to show export feedback.
+ *
+ * @param {HTMLButtonElement | null} button - Target button element.
+ * @param {string} label - Temporary status label.
+ * @param {string} defaultLabel - Original button label to restore.
+ */
+function flashButtonLabel(button, label, defaultLabel) {
+  if (!button) return
+  button.textContent = label
+  setTimeout(() => {
+    button.textContent = defaultLabel
+  }, BUTTON_FEEDBACK_MS)
+}
+
+/**
+ * Saves binary or text export data using Orca's native desktop save dialog,
+ * falling back to browser download when running outside Orca desktop.
+ *
+ * @param {{ suggestedName: string, mimeType: string, data: string | Uint8Array | ArrayBuffer }} params - Export file payload.
+ * @returns {Promise<'saved' | 'cancelled'>} Save outcome.
+ */
+async function saveExportFile({ suggestedName, mimeType, data }) {
+  if (window.orca?.files?.saveAs) {
+    const result = await window.orca.files.saveAs({
+      suggestedName,
+      mimeType,
+      data
+    })
+    return result.status
+  }
+
+  const blob = new Blob([data], { type: mimeType })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = suggestedName
+  link.click()
+  URL.revokeObjectURL(url)
+  return 'saved'
+}
+
+/**
+ * Creates a clean cloned DOM subtree of the preview with interactive buttons removed.
+ *
+ * @returns {HTMLElement} Detached cloned `.markdown-root` node.
+ */
+function cloneCleanPreviewContent() {
+  const cloned = contentEl.cloneNode(true)
+  for (const selector of EXPORT_STRIP_SELECTORS) {
+    for (const el of cloned.querySelectorAll(selector)) {
+      el.remove()
+    }
+  }
+  return cloned
+}
+
+/**
+ * Builds the complete self-contained HTML string and derived metadata for the active preview.
+ * Shared by both vector PDF export and standalone HTML export.
+ *
+ * @param {string} extension - Target file extension (`.pdf` or `.html`).
+ * @returns {Promise<{ standaloneHtml: string, suggestedName: string }>} Rendered standalone HTML and suggested filename.
+ */
+async function buildExportDocumentPayload(extension) {
+  await activeRenderPromise
+  const cloned = cloneCleanPreviewContent()
+  const firstHeadingText = contentEl.querySelector('h1')?.textContent?.trim() ?? null
+  const title = deriveExportTitle({
+    frontmatterEntries: latestFrontmatterEntries,
+    headingText: firstHeadingText
+  })
+  const suggestedName = deriveExportFilename({
+    frontmatterEntries: latestFrontmatterEntries,
+    headingText: firstHeadingText,
+    extension
+  })
+  const cssText = await loadPreviewCssText()
+  const standaloneHtml = buildStandaloneHtml({
+    title,
+    bodyHtml: cloned.innerHTML,
+    cssText
+  })
+  return { standaloneHtml, suggestedName }
+}
+
+/**
+ * Sends standalone HTML to the plugin worker to render a real selectable-text vector PDF
+ * via local headless Chromium, then opens Orca's native Save PDF dialog.
+ */
+async function handleExportPdf() {
+  if (!exportPdfBtn || !contentEl) return
+  const defaultLabel = 'Export PDF'
+
+  // If a prior render finished after browser userActivation expired, save it immediately on this click.
+  if (pendingPdfSave) {
+    const ready = pendingPdfSave
+    pendingPdfSave = null
+    exportPdfBtn.disabled = true
+    try {
+      const status = await saveExportFile({
+        suggestedName: ready.suggestedName,
+        mimeType: PDF_EXPORT_MIME_TYPE,
+        data: ready.bytes
+      })
+      flashButtonLabel(exportPdfBtn, status === 'saved' ? 'Saved PDF' : 'Cancelled', defaultLabel)
+    } catch (err) {
+      console.error('[dracula-preview] Saving pending PDF failed:', err)
+      flashButtonLabel(exportPdfBtn, 'Save failed', defaultLabel)
+    } finally {
+      exportPdfBtn.disabled = false
+    }
+    return
+  }
+
+  const pluginBridge = window.orca?.plugin
+  if (!pluginBridge?.request) {
+    flashButtonLabel(exportPdfBtn, 'Worker unavailable', defaultLabel)
+    return
+  }
+
+  exportPdfBtn.disabled = true
+  exportPdfBtn.textContent = 'Generating PDF...'
+
+  let sessionId = null
+  try {
+    const { standaloneHtml, suggestedName } = await buildExportDocumentPayload(PDF_EXPORT_EXTENSION)
+
+    const beginRes = await pluginBridge.request(PDF_WORKER_METHODS.begin, {})
+    sessionId = beginRes?.sessionId
+    if (!sessionId) {
+      throw new Error('Failed to start PDF worker session')
+    }
+
+    const htmlChunks = splitStringChunks(standaloneHtml, DEFAULT_TRANSFER_CHUNK_CHARS)
+    for (const chunk of htmlChunks) {
+      await pluginBridge.request(PDF_WORKER_METHODS.appendHtml, { sessionId, chunk })
+    }
+
+    const renderRes = await pluginBridge.request(PDF_WORKER_METHODS.render, { sessionId })
+    const totalChunks = Number(renderRes?.totalChunks ?? 0)
+    if (!Number.isInteger(totalChunks) || totalChunks <= 0) {
+      throw new Error('Worker returned empty PDF')
+    }
+
+    const base64Parts = []
+    for (let index = 0; index < totalChunks; index++) {
+      const chunkRes = await pluginBridge.request(PDF_WORKER_METHODS.readChunk, { sessionId, index })
+      base64Parts.push(chunkRes?.chunk ?? '')
+    }
+
+    const pdfBytes = base64ToUint8Array(base64Parts.join(''))
+
+    // Orca's files.saveAs checks transient userActivation; if Chrome took >5s, prompt one click to save.
+    const canSaveImmediately =
+      !window.orca?.files?.saveAs || navigator.userActivation?.isActive === true
+
+    if (!canSaveImmediately) {
+      pendingPdfSave = { suggestedName, bytes: pdfBytes }
+      exportPdfBtn.textContent = 'Save PDF (Ready)'
+      return
+    }
+
+    const status = await saveExportFile({
+      suggestedName,
+      mimeType: PDF_EXPORT_MIME_TYPE,
+      data: pdfBytes
+    })
+    flashButtonLabel(exportPdfBtn, status === 'saved' ? 'Saved PDF' : 'Cancelled', defaultLabel)
+  } catch (err) {
+    console.error('[dracula-preview] Vector PDF export failed:', err)
+    flashButtonLabel(exportPdfBtn, 'PDF failed', defaultLabel)
+  } finally {
+    if (sessionId) {
+      void pluginBridge.request(PDF_WORKER_METHODS.cleanup, { sessionId }).catch(() => undefined)
+    }
+    exportPdfBtn.disabled = false
+  }
+}
+
+/**
+ * Exports the rendered preview as a self-contained offline HTML file using Orca's native save dialog.
+ */
+async function handleExportHtml() {
+  if (!exportHtmlBtn || !contentEl) return
+  const defaultLabel = 'Export HTML'
+  exportHtmlBtn.disabled = true
+  exportHtmlBtn.textContent = 'Exporting...'
+
+  try {
+    const { standaloneHtml, suggestedName } = await buildExportDocumentPayload(HTML_EXPORT_EXTENSION)
+    const status = await saveExportFile({
+      suggestedName,
+      mimeType: HTML_EXPORT_MIME_TYPE,
+      data: standaloneHtml
+    })
+    flashButtonLabel(exportHtmlBtn, status === 'saved' ? 'Saved' : 'Cancelled', defaultLabel)
+  } catch {
+    flashButtonLabel(exportHtmlBtn, 'Failed', defaultLabel)
+  } finally {
+    exportHtmlBtn.disabled = false
+  }
+}
+
+exportPdfBtn?.addEventListener('click', () => {
+  void handleExportPdf()
+})
+
+exportHtmlBtn?.addEventListener('click', () => {
+  void handleExportHtml()
+})
+
 // Connect to Orca's custom editor document channel
 const docApi = window.orca?.document
 if (docApi) {
   docApi.onDidChange((doc) => {
+    pendingPdfSave = null
+    if (exportPdfBtn && exportPdfBtn.textContent === 'Save PDF (Ready)') {
+      exportPdfBtn.textContent = 'Export PDF'
+    }
     const text = doc.content.kind === 'text' ? doc.content.text : ''
-    void renderMarkdown(text)
+    activeRenderPromise = renderMarkdown(text)
   })
 } else {
-  void renderMarkdown('# Dracula Markdown Preview\n\nWaiting for Orca document...')
+  activeRenderPromise = renderMarkdown('# Dracula Markdown Preview\n\nWaiting for Orca document...')
 }

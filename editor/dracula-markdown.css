@@ -35,6 +35,54 @@ body {
   margin-top: 0;
 }
 
+/* Floating export toolbar inside Dracula Preview */
+.preview-toolbar {
+  position: fixed;
+  top: 12px;
+  right: 16px;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background-color: rgba(30, 34, 39, 0.88);
+  border: 1px solid #3e4451;
+  border-radius: 6px;
+  backdrop-filter: blur(6px);
+  opacity: 0.55;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.preview-toolbar:hover,
+.preview-toolbar:focus-within {
+  opacity: 1;
+  border-color: #61afef;
+}
+
+.preview-toolbar-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  line-height: 1.4;
+  color: #abb2bf;
+  background-color: #2c313a;
+  border: 1px solid #3e4451;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.preview-toolbar-btn:hover:not(:disabled) {
+  color: #f8f8f2;
+  border-color: #61afef;
+  background-color: #343746;
+}
+
+.preview-toolbar-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 /* Headings */
 h1,
 h2,
@@ -383,3 +431,57 @@ svg[id^="mermaid-"] {
 .tok-type { color: #e5c07b; }
 .tok-func { color: #61afef; }
 .tok-prop { color: #e06c75; }
+
+/* Print & headless Chromium vector PDF rules */
+@page {
+  size: A4;
+  margin: 14mm;
+  background: #282a36;
+}
+
+@media print {
+  html,
+  body {
+    background-color: #282a36 !important;
+    color: #abb2bf !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    padding: 0 !important;
+  }
+
+  .markdown-root {
+    max-width: none !important;
+  }
+
+  .preview-toolbar,
+  .code-copy-btn {
+    display: none !important;
+  }
+
+  pre {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+  }
+
+  pre,
+  blockquote,
+  table,
+  img,
+  svg,
+  .mermaid,
+  .frontmatter-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}

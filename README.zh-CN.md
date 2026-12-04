@@ -26,22 +26,31 @@
 - 增强 **Markdown 源码模式**下标题、粗体、斜体、行内代码、链接与引用的语法高亮。
 
 ### 2. 自定义 Markdown 预览视图（`Dracula Preview`）
-- 为 `.md` / `.markdown` 文件提供隔离沙箱预览视图，内置 `marked` 与 `mermaid`，完全离线运行。
+- 为 `.md` / `.markdown` 文件提供独立预览视图，内置 `marked` 与 `mermaid`，完全离线渲染。
 - 分级彩色标题：
   - `H1`：`#e06c75` · `H2`：`#e5c07b` · `H3`：`#61afef` · `H4`：`#98c379` · `H5`：`#c678dd`
+- 支持将顶部 YAML Frontmatter 渲染为可折叠属性卡片。
 - 支持橙色粗体、绿色行内代码、代码块高亮与一键复制、引用块、GFM 表格、任务列表、页内锚点跳转以及 Mermaid 图表渲染。
+- 内置右上角悬浮导出工具栏：
+  - **Export PDF**：调用本机无头 Chrome/Edge/Brave/Chromium 生成**文字可选中复制的矢量 A4 PDF**（完整保留深色 Dracula 背景、彩色字体与矢量 Mermaid，支持 `ORCA_PDF_CHROME_PATH` 自定义浏览器路径）。
+  - **Export HTML**：导出内联样式和 Mermaid SVG 的单文件离线 HTML。
 
 ## 目录结构
 
 ```text
 orca-dracula-plus/
-├── orca-plugin.json              # 插件清单（同时声明 theme 与 customEditor）
+├── orca-plugin.json              # 插件清单（theme + customEditor + worker）
 ├── themes/
 │   └── dracula-plus.json         # App 主题与编辑器语法配色
+├── worker/
+│   ├── main.ts                   # 分片 HTML→PDF 通信 worker
+│   └── chrome-pdf.ts             # 本机无头 Chromium 矢量 PDF 渲染
 └── editor/
-    ├── index.html                # 自定义预览入口
-    ├── app.js                    # Markdown / Mermaid 渲染逻辑
-    ├── dracula-markdown.css      # 预览样式表（可直接自定义）
+    ├── index.html                # 自定义预览入口与导出工具栏
+    ├── app.js                    # Markdown、Mermaid 与导出控制逻辑
+    ├── frontmatter.js            # YAML Frontmatter 解析器
+    ├── export.js                 # 独立 HTML 与分片传输辅助函数
+    ├── dracula-markdown.css      # 预览与 @media print 样式表
     └── vendor/
         ├── marked.esm.js
         └── mermaid.min.js
@@ -49,7 +58,7 @@ orca-dracula-plus/
 
 ## 安装方式
 
-> 因插件包含自定义编辑器视图（`sandboxed-ui`），首次安装需按 Orca 提示通过 `--approve <fingerprint>` 确认指纹。
+> 因插件使用 `trusted-worker`（用于调用本机无头浏览器生成矢量 PDF），首次安装需按 Orca 提示通过 `--approve <fingerprint>` 确认指纹。
 
 ### 从 GitHub 安装
 

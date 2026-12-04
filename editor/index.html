@@ -7,6 +7,14 @@
     <link rel="stylesheet" href="./dracula-markdown.css" />
   </head>
   <body>
+    <header class="preview-toolbar" aria-label="Preview export actions">
+      <button id="btn-export-pdf" type="button" class="preview-toolbar-btn" title="Export selectable-text vector PDF via local Chrome">
+        Export PDF
+      </button>
+      <button id="btn-export-html" type="button" class="preview-toolbar-btn" title="Export standalone HTML with theme & Mermaid">
+        Export HTML
+      </button>
+    </header>
     <main id="content" class="markdown-root" aria-live="polite"></main>
     <script src="./vendor/mermaid.min.js"></script>
     <script type="module" src="./app.js"></script>
