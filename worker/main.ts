@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import type { OrcaWorkerApi } from 'orca/worker'
+import type { JsonValue, OrcaWorkerApi } from 'orca/worker'
 import { renderHtmlToVectorPdf } from './chrome-pdf'
+import { listSendTargets, sendNotesToTarget, type SendTargetRequest } from './orca-agents'
 
 /** Maximum number of concurrent PDF transfer sessions kept in worker memory. */
 const MAX_ACTIVE_SESSIONS = 4
@@ -16,11 +17,15 @@ const PDF_BASE64_CHUNK_CHARS = 36_000
 
 /** Worker RPC method names shared with `editor/app.js`. */
 const RPC_METHODS = {
-  begin: 'pdf.begin',
-  appendHtml: 'pdf.appendHtml',
-  render: 'pdf.render',
-  readChunk: 'pdf.readChunk',
-  cleanup: 'pdf.cleanup'
+  pdfBegin: 'pdf.begin',
+  pdfAppendHtml: 'pdf.appendHtml',
+  pdfRender: 'pdf.render',
+  pdfReadChunk: 'pdf.readChunk',
+  pdfCleanup: 'pdf.cleanup',
+  notesLoad: 'notes.load',
+  notesSave: 'notes.save',
+  notesListTargets: 'notes.listTargets',
+  notesSend: 'notes.send'
 } as const
 
 interface PdfTransferSession {
@@ -74,12 +79,27 @@ function requireSession(sessionId: unknown): PdfTransferSession {
 }
 
 /**
- * Activates the Dracula Plus worker and registers chunked HTML-to-vector-PDF RPC handlers.
+ * Safely reads the currently focused workspace ID from Orca host context.
+ *
+ * @param {OrcaWorkerApi} orca - Orca worker API handle.
+ * @returns {Promise<string | null>} Focused workspace ID or null if unavailable.
+ */
+async function readActiveWorkspaceId(orca: OrcaWorkerApi): Promise<string | null> {
+  try {
+    const ctx = await orca.host.call('workspace.readContext')
+    return typeof ctx?.workspaceId === 'string' && ctx.workspaceId ? ctx.workspaceId : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Activates the Dracula Plus worker and registers HTML-to-vector-PDF and review-notes RPC handlers.
  *
  * @param {OrcaWorkerApi} orca - Orca plugin worker API handle.
  */
 export default function activate(orca: OrcaWorkerApi): void {
-  orca.panels.handle(RPC_METHODS.begin, () => {
+  orca.panels.handle(RPC_METHODS.pdfBegin, () => {
     pruneSessions()
     const id = randomUUID()
     sessions.set(id, {
@@ -92,7 +112,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { sessionId: id }
   })
 
-  orca.panels.handle(RPC_METHODS.appendHtml, (input) => {
+  orca.panels.handle(RPC_METHODS.pdfAppendHtml, (input) => {
     const payload = input as { sessionId?: string; chunk?: string } | undefined
     const session = requireSession(payload?.sessionId)
     const chunk = typeof payload?.chunk === 'string' ? payload.chunk : ''
@@ -106,7 +126,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { receivedBytes: session.htmlBytes }
   })
 
-  orca.panels.handle(RPC_METHODS.render, async (input, context) => {
+  orca.panels.handle(RPC_METHODS.pdfRender, async (input, context) => {
     const payload = input as { sessionId?: string } | undefined
     const session = requireSession(payload?.sessionId)
     const fullHtml = session.htmlParts.join('')
@@ -124,7 +144,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
   })
 
-  orca.panels.handle(RPC_METHODS.readChunk, (input) => {
+  orca.panels.handle(RPC_METHODS.pdfReadChunk, (input) => {
     const payload = input as { sessionId?: string; index?: number } | undefined
     const session = requireSession(payload?.sessionId)
     if (session.pdfBase64 === null) {
@@ -139,11 +159,57 @@ export default function activate(orca: OrcaWorkerApi): void {
     return { chunk }
   })
 
-  orca.panels.handle(RPC_METHODS.cleanup, (input) => {
+  orca.panels.handle(RPC_METHODS.pdfCleanup, (input) => {
     const payload = input as { sessionId?: string } | undefined
     if (typeof payload?.sessionId === 'string') {
       sessions.delete(payload.sessionId)
     }
     return { ok: true }
+  })
+
+  orca.panels.handle(RPC_METHODS.notesLoad, async (input) => {
+    const payload = input as { key?: string } | undefined
+    const key = typeof payload?.key === 'string' ? payload.key : ''
+    if (!key) return { record: null }
+    try {
+      const value = await orca.storage.get(key)
+      return { record: value ?? null }
+    } catch {
+      return { record: null }
+    }
+  })
+
+  orca.panels.handle(RPC_METHODS.notesSave, async (input) => {
+    const payload = input as { key?: string; record?: JsonValue } | undefined
+    const key = typeof payload?.key === 'string' ? payload.key : ''
+    if (!key) return { ok: false }
+    if (payload?.record === null || payload?.record === undefined) {
+      await orca.storage.delete(key)
+    } else {
+      await orca.storage.set(key, payload.record)
+    }
+    return { ok: true }
+  })
+
+  orca.panels.handle(RPC_METHODS.notesListTargets, async (_input, context) => {
+    const activeWorkspaceId = await readActiveWorkspaceId(orca)
+    return listSendTargets(activeWorkspaceId, context.signal)
+  })
+
+  orca.panels.handle(RPC_METHODS.notesSend, async (input, context) => {
+    const payload = input as
+      | { target?: SendTargetRequest; notesText?: string; subject?: string }
+      | undefined
+    if (!payload?.target || typeof payload.notesText !== 'string') {
+      throw new Error('Invalid notes send payload')
+    }
+    const activeWorkspaceId = await readActiveWorkspaceId(orca)
+    return sendNotesToTarget({
+      target: payload.target,
+      notesText: payload.notesText,
+      subject: typeof payload.subject === 'string' ? payload.subject : 'Markdown review notes',
+      activeWorkspaceId,
+      signal: context.signal
+    })
   })
 }

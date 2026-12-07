@@ -7,15 +7,59 @@
     <link rel="stylesheet" href="./dracula-markdown.css" />
   </head>
   <body>
-    <header class="preview-toolbar" aria-label="Preview export actions">
-      <button id="btn-export-pdf" type="button" class="preview-toolbar-btn" title="Export selectable-text vector PDF via local Chrome">
-        Export PDF
-      </button>
-      <button id="btn-export-html" type="button" class="preview-toolbar-btn" title="Export standalone HTML with theme & Mermaid">
-        Export HTML
-      </button>
+    <header class="preview-toolbar" aria-label="Preview actions">
+      <div class="preview-toolbar-spacer"></div>
+      <div class="preview-toolbar-actions">
+        <button id="btn-toggle-notes" type="button" class="preview-toolbar-btn notes-count-btn" title="显示 / 隐藏右侧评论">
+          <span class="notes-icon" aria-hidden="true">💬</span>
+          <span id="notes-count-label">0</span>
+        </button>
+
+        <div class="send-notes-wrap">
+          <button id="btn-send-notes" type="button" class="preview-toolbar-btn send-notes-btn" disabled title="发送备注到对话或新代理">
+            <span id="send-notes-label">发送备注</span>
+            <span class="send-notes-caret" aria-hidden="true">▾</span>
+          </button>
+          <div id="send-notes-menu" class="send-notes-menu" role="menu" hidden></div>
+        </div>
+
+        <span class="toolbar-divider" aria-hidden="true"></span>
+        <button id="btn-export-pdf" type="button" class="preview-toolbar-btn" title="Export selectable-text vector PDF via local Chrome">
+          Export PDF
+        </button>
+        <button id="btn-export-html" type="button" class="preview-toolbar-btn" title="Export standalone HTML with theme & Mermaid">
+          Export HTML
+        </button>
+      </div>
     </header>
-    <main id="content" class="markdown-root" aria-live="polite"></main>
+
+    <div class="preview-body">
+      <div id="preview-stage" class="preview-stage">
+        <main id="content" class="markdown-root" aria-live="polite"></main>
+        <aside id="notes-margin-rail" class="notes-margin-rail" aria-label="Markdown review notes" hidden></aside>
+      </div>
+    </div>
+
+    <button id="selection-note-trigger" type="button" class="selection-note-trigger" hidden>
+      + 添加备注
+    </button>
+
+    <div id="note-composer" class="note-composer" role="dialog" aria-label="添加备注" hidden>
+      <div id="note-composer-quote" class="note-composer-quote"></div>
+      <textarea
+        id="note-composer-input"
+        class="note-composer-input"
+        rows="3"
+        placeholder="输入备注内容…（⌘/Ctrl + Enter 保存，Esc 取消）"
+      ></textarea>
+      <div class="note-composer-actions">
+        <button id="btn-cancel-note" type="button" class="note-composer-btn">取消</button>
+        <button id="btn-save-note" type="button" class="note-composer-btn note-composer-btn-primary">保存备注</button>
+      </div>
+    </div>
+
+    <div id="preview-toast" class="preview-toast" role="status" aria-live="polite" hidden></div>
+
     <script src="./vendor/mermaid.min.js"></script>
     <script type="module" src="./app.js"></script>
   </body>

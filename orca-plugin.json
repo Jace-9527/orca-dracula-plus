@@ -6,7 +6,7 @@
   "execution": "trusted-worker",
   "main": "worker/main.ts",
   "pluginApi": 1,
-  "description": "Orca official Dracula theme enhanced with colored Markdown in chat & source editor, plus a custom .md/.markdown preview with One Dark styling, Mermaid support, and vector PDF export.",
+  "description": "Orca official Dracula theme enhanced with colored Markdown in chat & source editor, plus a custom .md/.markdown preview with One Dark styling, Mermaid support, vector PDF export, and review notes.",
   "license": "MIT",
   "repository": "https://github.com/Jace-9527/orca-dracula-plus",
   "engines": {
@@ -34,5 +34,12 @@
       }
     ]
   },
-  "capabilities": []
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ]
 }

@@ -31,7 +31,11 @@ An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an
   - `H1`: `#e06c75` · `H2`: `#e5c07b` · `H3`: `#61afef` · `H4`: `#98c379` · `H5`: `#c678dd`
 - Renders YAML Frontmatter as a collapsible properties card.
 - Styled bold text, inline code, fenced code blocks with syntax highlighting & one-click copy, blockquotes, GFM tables, task lists, anchor links, and Mermaid diagrams.
-- Built-in floating export toolbar:
+- Built-in **Review Notes & Send to Agent**:
+  - Select any text (even across bold/inline code) or hover a block's left `+` button to add notes with warm amber highlights.
+  - Toggle `💬 N` in the sticky top bar to show line-aligned floating margin comment cards on the right (hidden with zero layout overhead when toggled off or empty).
+  - Click **Send Notes** to deliver formatted Markdown review notes directly to an existing Orca chat/terminal session or launch a new agent (Antigravity, Claude, Codex, etc.), automatically clearing sent notes upon success.
+- Built-in export actions in the top toolbar:
   - **Export PDF**: generates a selectable-text vector A4 PDF (dark Dracula theme + crisp Mermaid SVGs) using local headless Chrome/Edge/Brave/Chromium (`ORCA_PDF_CHROME_PATH` optional override).
   - **Export HTML**: saves a self-contained offline HTML file with inline CSS and rendered Mermaid diagrams.
 
@@ -43,14 +47,16 @@ orca-dracula-plus/
 ├── themes/
 │   └── dracula-plus.json         # App theme & editor syntax colors
 ├── worker/
-│   ├── main.ts                   # Chunked HTML-to-PDF RPC worker
-│   └── chrome-pdf.ts             # Local headless Chromium vector PDF renderer
+│   ├── main.ts                   # Chunked HTML-to-PDF & review-notes RPC worker
+│   ├── chrome-pdf.ts             # Local headless Chromium vector PDF renderer
+│   └── orca-agents.ts            # Orca CLI bridge for listing/sending notes to agents
 └── editor/
-    ├── index.html                # Custom preview entry & export toolbar
-    ├── app.js                    # Markdown, Mermaid & export controller
+    ├── index.html                # Custom preview entry & sticky toolbar
+    ├── app.js                    # Markdown, Mermaid, review notes & export controller
     ├── frontmatter.js            # YAML frontmatter parser
+    ├── notes.js                  # Line lookup, review-note formatting & margin layout
     ├── export.js                 # Standalone HTML & transfer helpers
-    ├── dracula-markdown.css      # Preview & @media print stylesheet
+    ├── dracula-markdown.css      # Preview, margin comments & @media print stylesheet
     └── vendor/
         ├── marked.esm.js
         └── mermaid.min.js
@@ -58,7 +64,7 @@ orca-dracula-plus/
 
 ## Installation
 
-> Because this plugin runs a `trusted-worker` (to invoke local headless Chromium for vector PDF export), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
+> Because this plugin runs a `trusted-worker` with `workspace:read` and `storage:own` capabilities (for local headless Chromium vector PDF export, draft note persistence, and sending notes to Orca agents), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
 
 ### Install from GitHub
 
