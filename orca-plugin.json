@@ -6,11 +6,11 @@
   "execution": "trusted-worker",
   "main": "worker/main.ts",
   "pluginApi": 1,
-  "description": "Orca official Dracula theme enhanced with colored Markdown in chat & source editor, plus a custom .md/.markdown preview with One Dark styling, Mermaid support, vector PDF export, and review notes.",
+  "description": "Orca Dracula theme with adjustable brightness (classic, soft, GitLab-style warm charcoal, and live 0-100 Settings slider), plus custom .md/.markdown preview with Mermaid, vector PDF export, and review notes.",
   "license": "MIT",
   "repository": "https://github.com/Jace-9527/orca-dracula-plus",
   "engines": {
-    "orca": ">=1.4.248"
+    "orca": ">=1.4.251"
   },
   "contributes": {
     "themes": [
@@ -18,6 +18,11 @@
         "id": "dracula-plus",
         "title": "Dracula Plus",
         "path": "themes/dracula-plus.json"
+      },
+      {
+        "id": "dracula-plus-charcoal",
+        "title": "Dracula Plus Charcoal",
+        "path": "themes/dracula-plus-charcoal.json"
       }
     ],
     "customEditors": [
@@ -32,6 +37,54 @@
         "priority": "option",
         "frame": "isolated"
       }
+    ],
+    "settings": [
+      {
+        "key": "themeTone",
+        "title": "主题基调 (Theme Tone)",
+        "description": "选择界面暗色底调：GitLab 暖中灰更护眼柔和，Dracula 蓝灰保留经典冷紫色调。",
+        "type": "string",
+        "default": "charcoal",
+        "enum": [
+          "charcoal",
+          "dracula"
+        ],
+        "enumLabels": [
+          "GitLab 暖中灰（推荐）",
+          "Dracula 蓝灰"
+        ]
+      },
+      {
+        "key": "themeBrightness",
+        "title": "界面亮度 (0 - 100)",
+        "description": "自由调节整体背景亮度：0 为经典深色 Dracula，50 为柔和中深灰，85 接近 GitLab 中灰，100 为最亮暖灰（自动保底 4.5:1 对比度）。",
+        "type": "integer",
+        "default": 85,
+        "minimum": 0,
+        "maximum": 100
+      },
+      {
+        "key": "autoApplyBrightness",
+        "title": "修改后自动应用亮度",
+        "description": "开启后，在设置页调整基调或亮度数值会实时生成并应用到整个 Orca 桌面主题。",
+        "type": "boolean",
+        "default": true
+      }
+    ],
+    "commands": [
+      {
+        "id": "dracula-plus.apply-brightness",
+        "title": "Dracula Plus: 应用自定义亮度",
+        "when": "global"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "brightness-sync",
+        "text": "",
+        "icon": "lightbulb",
+        "tooltip": "Dracula Plus 自定义亮度同步已就绪"
+      }
     ]
   },
   "capabilities": [
@@ -40,6 +93,12 @@
     },
     {
       "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "appearance:write"
     }
   ]
 }

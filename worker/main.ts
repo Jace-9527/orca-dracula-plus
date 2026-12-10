@@ -2,6 +2,13 @@ import { randomUUID } from 'node:crypto'
 import type { JsonValue, OrcaWorkerApi } from 'orca/worker'
 import { renderHtmlToVectorPdf } from './chrome-pdf'
 import { listSendTargets, sendNotesToTarget, type SendTargetRequest } from './orca-agents'
+import {
+  DEFAULT_THEME_SETTINGS,
+  THEME_SETTING_KEYS,
+  clampBrightness,
+  generateThemeArtifacts,
+  normalizeTone
+} from './theme-generator'
 
 /** Maximum number of concurrent PDF transfer sessions kept in worker memory. */
 const MAX_ACTIVE_SESSIONS = 4
@@ -14,6 +21,15 @@ const MAX_HTML_BYTES = 32 * 1024 * 1024
 
 /** Base64 chunk length returned per `pdf.readChunk` call (safely below Orca's 64 KiB bridge limit). */
 const PDF_BASE64_CHUNK_CHARS = 36_000
+
+/** Command ID declared in `orca-plugin.json` for manually applying custom brightness. */
+const APPLY_BRIGHTNESS_COMMAND_ID = 'dracula-plus.apply-brightness'
+
+/** Status bar item ID declared in `orca-plugin.json` to keep settings listener active. */
+const BRIGHTNESS_STATUS_BAR_ID = 'brightness-sync'
+
+/** Debounce window in milliseconds when applying consecutive brightness changes in Settings. */
+const APPEARANCE_APPLY_DEBOUNCE_MS = 180
 
 /** Worker RPC method names shared with `editor/app.js`. */
 const RPC_METHODS = {
@@ -94,11 +110,102 @@ async function readActiveWorkspaceId(orca: OrcaWorkerApi): Promise<string | null
 }
 
 /**
- * Activates the Dracula Plus worker and registers HTML-to-vector-PDF and review-notes RPC handlers.
+ * Reads the plugin's theme tone, brightness, and auto-apply settings from Orca.
+ *
+ * @param {OrcaWorkerApi} orca - Orca worker API handle.
+ * @returns {Promise<{ tone: 'charcoal' | 'dracula', brightness: number, autoApply: boolean }>} Normalized settings.
+ */
+async function readThemeSettings(orca: OrcaWorkerApi): Promise<{
+  tone: 'charcoal' | 'dracula'
+  brightness: number
+  autoApply: boolean
+}> {
+  const [rawTone, rawBrightness, rawAutoApply] = await Promise.all([
+    orca.settings.get(THEME_SETTING_KEYS.tone).catch(() => DEFAULT_THEME_SETTINGS.tone),
+    orca.settings.get(THEME_SETTING_KEYS.brightness).catch(() => DEFAULT_THEME_SETTINGS.brightness),
+    orca.settings.get(THEME_SETTING_KEYS.autoApply).catch(() => DEFAULT_THEME_SETTINGS.autoApply)
+  ])
+  return {
+    tone: normalizeTone(rawTone),
+    brightness: clampBrightness(rawBrightness),
+    autoApply: typeof rawAutoApply === 'boolean' ? rawAutoApply : DEFAULT_THEME_SETTINGS.autoApply
+  }
+}
+
+/**
+ * Generates contrast-safe theme artifacts from the current plugin settings and publishes them
+ * to Orca desktop via `appearance.read` -> `appearance.apply` (with one conflict retry).
+ *
+ * @param {OrcaWorkerApi} orca - Orca worker API handle.
+ * @returns {Promise<string>} Human-readable summary of applied tone and brightness.
+ */
+async function applyConfiguredBrightness(orca: OrcaWorkerApi): Promise<string> {
+  const { tone, brightness } = await readThemeSettings(orca)
+  const { appJson, terminalJson } = generateThemeArtifacts({ tone, brightness })
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { revision } = await orca.host.call('appearance.read')
+    try {
+      await orca.host.call('appearance.apply', {
+        expectedRevision: revision,
+        app: appJson,
+        terminal: terminalJson
+      })
+      const toneLabel = tone === 'dracula' ? 'Dracula 蓝灰' : 'GitLab 暖中灰'
+      return `已应用 Dracula Plus（${toneLabel} · 亮度 ${brightness}%）`
+    } catch (err) {
+      const code = err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : ''
+      if (code === 'conflict' && attempt === 0) {
+        continue
+      }
+      throw err
+    }
+  }
+  return `已应用 Dracula Plus（亮度 ${brightness}%）`
+}
+
+/**
+ * Activates the Dracula Plus worker and registers HTML-to-vector-PDF, review-notes,
+ * and live brightness adjustment handlers.
  *
  * @param {OrcaWorkerApi} orca - Orca plugin worker API handle.
  */
 export default function activate(orca: OrcaWorkerApi): void {
+  // Keep status bar item unobtrusively hidden while using it to keep settings listener warm.
+  void orca.host
+    .call('statusBar.update', { id: BRIGHTNESS_STATUS_BAR_ID, visible: false })
+    .catch(() => undefined)
+
+  let applyTimer: ReturnType<typeof setTimeout> | null = null
+  const scheduleThemeApply = (): void => {
+    if (applyTimer) clearTimeout(applyTimer)
+    applyTimer = setTimeout(() => {
+      applyTimer = null
+      void readThemeSettings(orca)
+        .then((cfg) => (cfg.autoApply ? applyConfiguredBrightness(orca) : null))
+        .then((msg) => {
+          if (msg) orca.log(msg)
+        })
+        .catch((err) => {
+          orca.log(`Failed to apply custom brightness: ${err instanceof Error ? err.message : String(err)}`)
+        })
+    }, APPEARANCE_APPLY_DEBOUNCE_MS)
+  }
+
+  orca.settings.onDidChange((change) => {
+    if (
+      change.key === THEME_SETTING_KEYS.tone ||
+      change.key === THEME_SETTING_KEYS.brightness ||
+      change.key === THEME_SETTING_KEYS.autoApply
+    ) {
+      scheduleThemeApply()
+    }
+  })
+
+  orca.commands.register(APPLY_BRIGHTNESS_COMMAND_ID, async () => {
+    return applyConfiguredBrightness(orca)
+  })
+
   orca.panels.handle(RPC_METHODS.pdfBegin, () => {
     pruneSessions()
     const id = randomUUID()

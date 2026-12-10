@@ -795,21 +795,40 @@ function focusNoteCard(noteId) {
   }, 30)
 }
 
+/** Width and height estimates in pixels used to keep the floating note composer inside the viewport. */
+const NOTE_COMPOSER_WIDTH_PX = 520
+const NOTE_COMPOSER_HEIGHT_PX = 260
+const NOTE_COMPOSER_MAX_INPUT_HEIGHT_PX = 320
+
 /**
  * Positions a floating popover near `anchorRect` while keeping it inside the viewport.
  *
  * @param {HTMLElement} el - Floating element to position.
  * @param {DOMRect} anchorRect - Reference rect from text selection or button.
  * @param {number} widthEstimate - Approximate width in pixels for right-edge clamping.
+ * @param {number} [heightEstimate] - Approximate height in pixels for bottom-edge clamping.
  */
-function positionFloatingElement(el, anchorRect, widthEstimate) {
+function positionFloatingElement(el, anchorRect, widthEstimate, heightEstimate = NOTE_COMPOSER_HEIGHT_PX) {
   const margin = 12
-  const left = Math.max(margin, Math.min(window.innerWidth - widthEstimate - margin, anchorRect.left))
+  const effectiveWidth = Math.min(widthEstimate, window.innerWidth - margin * 2)
+  const left = Math.max(margin, Math.min(window.innerWidth - effectiveWidth - margin, anchorRect.left))
   const preferTop = anchorRect.bottom + 8
   const top =
-    preferTop + 180 > window.innerHeight ? Math.max(margin, anchorRect.top - 170) : preferTop
+    preferTop + heightEstimate > window.innerHeight
+      ? Math.max(margin, anchorRect.top - heightEstimate - 8)
+      : preferTop
   el.style.left = `${Math.round(left)}px`
   el.style.top = `${Math.round(top)}px`
+}
+
+/**
+ * Expands the note composer textarea smoothly to fit typed content up to `NOTE_COMPOSER_MAX_INPUT_HEIGHT_PX`.
+ */
+function autoResizeComposerInput() {
+  if (!noteComposerInput) return
+  noteComposerInput.style.height = 'auto'
+  const nextHeight = Math.min(NOTE_COMPOSER_MAX_INPUT_HEIGHT_PX, noteComposerInput.scrollHeight)
+  noteComposerInput.style.height = `${nextHeight}px`
 }
 
 /**
@@ -825,8 +844,9 @@ function openNoteComposer(draft) {
   const preview = formatExcerptPreview(draft.selectedText || draft.excerpt)
   noteComposerQuoteEl.textContent = preview || '当前段落'
   noteComposerInput.value = ''
+  noteComposerInput.style.height = ''
   noteComposerEl.hidden = false
-  positionFloatingElement(noteComposerEl, draft.anchorRect, 340)
+  positionFloatingElement(noteComposerEl, draft.anchorRect, NOTE_COMPOSER_WIDTH_PX, NOTE_COMPOSER_HEIGHT_PX)
   noteComposerInput.focus()
 }
 
@@ -1560,6 +1580,10 @@ cancelNoteBtn?.addEventListener('click', () => {
 
 saveNoteBtn?.addEventListener('click', () => {
   commitComposerNote()
+})
+
+noteComposerInput?.addEventListener('input', () => {
+  autoResizeComposerInput()
 })
 
 noteComposerInput?.addEventListener('keydown', (event) => {

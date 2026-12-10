@@ -16,17 +16,18 @@ An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an
 
 ## Features
 
-### 1. App & Editor Theme (`Dracula Plus`)
-- Keeps Orca's official **Dracula** brightness and UI palette (`#282a36` canvas, `#f8f8f2` foreground, `#bd93f9` accent).
+### 1. App & Editor Themes (`Dracula Plus` & Live Brightness)
+- **Built-in presets**:
+  - **Dracula Plus**: softened Dracula dark palette (`#373a49` canvas, `#f8f8f2` foreground, `#caa6fc` accent) for more comfortable long-form reading.
+  - **Dracula Plus Charcoal**: brighter GitLab-style warm medium gray (`#4a4b4f` canvas, `#505255` sidebar, `#f6f5ef` foreground).
+- **Live Brightness & Tone Tuning** (`Settings → Plugins → Dracula Plus`):
+  - Choose between **GitLab Warm Charcoal** and **Dracula Blue-Gray** tones and dial **Interface Brightness (`0–100`)** freely (`0` classic dark Dracula, `50` soft dark gray, `85` GitLab charcoal, `100` brightest dark gray) with automatic WCAG ≥ 4.5:1 text contrast protection.
 - Adds colored **Markdown in Agent Chat**:
-  - Bold text: `#d19a66` (warm orange)
-  - Inline code: `#98c379` on `#343746`
-  - Code blocks: `#21222c` surface
-  - Links: `#61afef`
+  - Warm orange bold text, green inline code on subtle dark pills, distinct code block surfaces, and sky-blue links (auto-brightened as background brightness increases).
 - Enhances **Markdown Source Mode** syntax highlighting for headings, bold, italic, inline code, links, and blockquotes.
 
 ### 2. Custom Markdown Preview (`Dracula Preview`)
-- Isolated preview for `.md` and `.markdown` files — 100% offline with bundled `marked` and `mermaid`.
+- Isolated preview for `.md` and `.markdown` files — 100% offline with bundled `marked` and `mermaid`, automatically inheriting the active Orca theme brightness.
 - Colored heading hierarchy:
   - `H1`: `#e06c75` · `H2`: `#e5c07b` · `H3`: `#61afef` · `H4`: `#98c379` · `H5`: `#c678dd`
 - Renders YAML Frontmatter as a collapsible properties card.
@@ -43,11 +44,13 @@ An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an
 
 ```text
 orca-dracula-plus/
-├── orca-plugin.json              # Plugin manifest (theme + customEditor + worker)
+├── orca-plugin.json              # Plugin manifest (themes + settings + customEditor + worker)
 ├── themes/
-│   └── dracula-plus.json         # App theme & editor syntax colors
+│   ├── dracula-plus.json         # Soft Dracula app & editor theme (brightness 50)
+│   └── dracula-plus-charcoal.json # GitLab-style warm charcoal theme (brightness 85)
 ├── worker/
-│   ├── main.ts                   # Chunked HTML-to-PDF & review-notes RPC worker
+│   ├── main.ts                   # Live theme brightness, HTML-to-PDF & review-notes RPC worker
+│   ├── theme-generator.ts        # WCAG-safe 0-100 brightness & tone theme generator
 │   ├── chrome-pdf.ts             # Local headless Chromium vector PDF renderer
 │   └── orca-agents.ts            # Orca CLI bridge for listing/sending notes to agents
 └── editor/
@@ -64,7 +67,7 @@ orca-dracula-plus/
 
 ## Installation
 
-> Because this plugin runs a `trusted-worker` with `workspace:read` and `storage:own` capabilities (for local headless Chromium vector PDF export, draft note persistence, and sending notes to Orca agents), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
+> Requires **Orca >= 1.4.251**. Because this plugin runs a `trusted-worker` with `workspace:read`, `storage:own`, `settings:own`, and `appearance:write` capabilities (for local headless Chromium vector PDF export, draft note persistence, sending notes to Orca agents, and live brightness theme generation), Orca requires a one-time `--approve <fingerprint>` confirmation on first install.
 
 ### Install from GitHub
 
@@ -82,15 +85,17 @@ Follow the CLI prompt and re-run with the printed `--approve <fingerprint>` to f
 
 ## Usage
 
-1. **Enable the Theme**
-   - Open Orca **Settings → Appearance** and select **Dracula Plus** for the dark app theme (and optionally the code editor theme).
+1. **Enable the Theme & Adjust Brightness**
+   - Open Orca **Settings → Appearance** and select **Dracula Plus** or **Dracula Plus Charcoal** for the dark app theme (and optionally the code editor theme).
+   - To fine-tune brightness freely, open **Settings → Plugins → Dracula Plus**, choose a **Theme Tone** (`GitLab Warm Charcoal` or `Dracula Blue-Gray`), and adjust **Interface Brightness (0 - 100)**. With auto-apply enabled, Orca switches immediately to the live generated theme.
    - If **Match terminal theme** is enabled in Chat appearance settings, turn it off so the custom chat Markdown colors take effect.
 2. **Use the Markdown Preview**
    - Open any `.md` or `.markdown` file and choose **Dracula Preview** from the view switcher in the top toolbar.
 
 ## Customization
 
-- **App / Chat / Source theme colors**: edit `themes/dracula-plus.json`
+- **Static theme presets**: edit `themes/dracula-plus.json` or `themes/dracula-plus-charcoal.json`
+- **Live brightness curve & color tokens**: edit `worker/theme-generator.ts`
 - **Markdown preview styles**: edit `editor/dracula-markdown.css`
 
 Validate and update after making local edits:
