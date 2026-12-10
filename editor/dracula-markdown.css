@@ -3,6 +3,16 @@
 
 :root {
   color-scheme: dark;
+  --dp-bg: var(--orca-background, #282a36);
+  --dp-fg: var(--orca-foreground, #abb2bf);
+  --dp-border: var(--orca-border, #3e4451);
+  --dp-inline-code-bg: color-mix(in srgb, var(--dp-bg) 92%, #ffffff);
+  --dp-inline-code-border: color-mix(in srgb, var(--dp-border) 55%, transparent);
+  --dp-inline-code-fg: #a8e688;
+  --dp-surface-sunken: color-mix(in srgb, var(--dp-bg) 86%, #000000);
+  --dp-surface-subtle: color-mix(in srgb, var(--dp-bg) 92%, #000000);
+  --dp-surface-raised: color-mix(in srgb, var(--dp-bg) 92%, #ffffff);
+  --dp-table-stripe: color-mix(in srgb, var(--dp-bg) 96%, #000000);
 }
 
 * {
@@ -540,8 +550,8 @@ body {
   font-family: inherit;
   line-height: 1.6;
   color: #f8f8f2;
-  background-color: #1e2227;
-  border: 1px solid #3e4451;
+  background-color: var(--dp-surface-sunken);
+  border: 1px solid var(--dp-border);
   border-radius: 6px;
   resize: vertical;
   outline: none;
@@ -623,14 +633,14 @@ h6 {
 h1 {
   font-size: 1.8em;
   color: #e06c75;
-  border-bottom: 1px solid #3e4451;
+  border-bottom: 1px solid var(--dp-border);
   padding-bottom: 6px;
 }
 
 h2 {
   font-size: 1.4em;
   color: #e5c07b;
-  border-bottom: 1px solid #2c313a;
+  border-bottom: 1px solid color-mix(in srgb, var(--dp-border) 65%, transparent);
   padding-bottom: 4px;
 }
 
@@ -694,9 +704,10 @@ a strong {
 /* Inline code */
 code {
   font-family: "JetBrains Mono", var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  background-color: #2c313a;
-  color: #98c379;
-  padding: 2px 5px;
+  background-color: var(--dp-inline-code-bg);
+  border: 1px solid var(--dp-inline-code-border);
+  color: var(--dp-inline-code-fg);
+  padding: 1px 5px;
   border-radius: 4px;
   font-size: 0.9em;
 }
@@ -704,8 +715,8 @@ code {
 /* Code blocks */
 pre {
   position: relative;
-  background-color: #1e2227;
-  border: 1px solid #282c34;
+  background-color: var(--dp-surface-sunken);
+  border: 1px solid color-mix(in srgb, var(--dp-border) 75%, transparent);
   border-radius: 6px;
   padding: 14px 16px;
   margin: 14px 0;
@@ -714,8 +725,9 @@ pre {
 }
 
 pre code {
-  color: #abb2bf;
+  color: color-mix(in srgb, var(--dp-fg) 92%, #abb2bf);
   background: transparent;
+  border: none;
   padding: 0;
   border-radius: 0;
   font-size: 0.92em;
@@ -728,9 +740,9 @@ pre code {
   padding: 2px 8px;
   font-size: 11px;
   font-family: inherit;
-  color: #828997;
-  background: #2c313a;
-  border: 1px solid #3e4451;
+  color: var(--orca-muted-foreground, #828997);
+  background: var(--dp-surface-raised);
+  border: 1px solid var(--dp-border);
   border-radius: 4px;
   cursor: pointer;
   opacity: 0;
@@ -750,9 +762,9 @@ pre:hover .code-copy-btn,
 /* Blockquote */
 blockquote {
   border-left: 4px solid #98c379;
-  background-color: #282c34;
+  background-color: var(--dp-surface-subtle);
   padding: 8px 16px;
-  color: #828997;
+  color: var(--orca-muted-foreground, #828997);
   margin: 12px 0;
   border-radius: 0 6px 6px 0;
 }
@@ -784,7 +796,7 @@ li > input[type="checkbox"] {
 /* Horizontal rule */
 hr {
   border: none;
-  border-top: 1px solid #3e4451;
+  border-top: 1px solid var(--dp-border);
   margin: 24px 0;
 }
 
@@ -798,19 +810,19 @@ table {
 
 th,
 td {
-  border: 1px solid #3e4451;
+  border: 1px solid var(--dp-border);
   padding: 8px 12px;
   text-align: left;
 }
 
 th {
-  background-color: #2c313a;
+  background-color: var(--dp-surface-raised);
   color: #e5c07b;
   font-weight: 600;
 }
 
 tr:nth-child(even) td {
-  background-color: rgba(44, 49, 58, 0.35);
+  background-color: var(--dp-table-stripe);
 }
 
 /* Images */
@@ -823,8 +835,8 @@ img {
 /* Mermaid diagrams (from dracula-markdown.css) */
 .mermaid,
 svg[id^="mermaid-"] {
-  background-color: #1e2227 !important;
-  border: 1px solid #282c34 !important;
+  background-color: var(--dp-surface-sunken) !important;
+  border: 1px solid color-mix(in srgb, var(--dp-border) 75%, transparent) !important;
   border-radius: 6px !important;
   padding: 16px !important;
   margin: 14px 0;
@@ -841,7 +853,7 @@ svg[id^="mermaid-"] {
 .mermaid .node rect,
 .mermaid .node circle,
 .mermaid .node polygon {
-  fill: #2c313a !important;
+  fill: var(--dp-surface-raised) !important;
   stroke: #61afef !important;
   stroke-width: 1.5px !important;
 }
@@ -854,8 +866,8 @@ svg[id^="mermaid-"] {
 
 /* YAML Frontmatter properties card */
 .frontmatter-card {
-  background-color: color-mix(in srgb, var(--orca-background, #282a36) 82%, #000000);
-  border: 1px solid var(--orca-border, #3e4451);
+  background-color: var(--dp-surface-subtle);
+  border: 1px solid var(--dp-border);
   border-radius: 8px;
   padding: 10px 14px;
   margin: 0 0 20px;
@@ -893,7 +905,7 @@ svg[id^="mermaid-"] {
 .frontmatter-card[open] > .frontmatter-summary {
   margin-bottom: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #2c313a;
+  border-bottom: 1px solid color-mix(in srgb, var(--dp-border) 65%, transparent);
 }
 
 .frontmatter-list {
@@ -931,8 +943,9 @@ svg[id^="mermaid-"] {
   display: inline-block;
   padding: 1px 7px;
   border-radius: 4px;
-  background-color: #2c313a;
-  color: #98c379;
+  background-color: var(--dp-inline-code-bg);
+  border: 1px solid var(--dp-inline-code-border);
+  color: var(--dp-inline-code-fg);
   font-size: 12px;
 }
 

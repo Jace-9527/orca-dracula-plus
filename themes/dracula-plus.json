@@ -31,9 +31,9 @@
     "--chat-user-message": "#434759",
     "--chat-bold-foreground": "#e8b378",
     "--chat-muted-foreground": "#bfc6e0",
-    "--chat-inline-code": "#373a4a",
+    "--chat-inline-code": "#44485a",
     "--chat-inline-code-foreground": "#a2db84",
-    "--chat-code-block": "#2c2e3a",
+    "--chat-code-block": "#2f303e",
     "--text-link": "#80c4f7"
   },
   "tokenColors": [

@@ -75,8 +75,8 @@ const CHARCOAL_HIGH_ANCHOR: ToneAnchorPalette = {
   card: [93, 96, 97],             // ~#5d6061
   accent: [98, 101, 103],         // ~#626567 (at 85% -> #595c5d)
   border: [112, 115, 117],        // ~#707375
-  codeBlock: [61, 63, 64],        // ~#3d3f40
-  inlineCodeBg: [63, 65, 67],     // ~#3f4143
+  codeBlock: [68, 69, 71],        // ~#444547 (gently sunken ~15% below background)
+  inlineCodeBg: [93, 95, 97],     // ~#5d5f61 (gently raised ~8% above background like classic Dracula)
   foreground: [246, 244, 239],    // #f6f4ef
   mutedForeground: [218, 214, 206] // #dad6ce
 }
@@ -88,8 +88,8 @@ const DRACULA_HIGH_ANCHOR: ToneAnchorPalette = {
   card: [82, 86, 107],            // #52566b
   accent: [90, 95, 118],          // #5a5f76
   border: [106, 112, 138],        // #6a708a
-  codeBlock: [54, 57, 72],        // #363948
-  inlineCodeBg: [58, 61, 78],     // #3a3d4e
+  codeBlock: [60, 62, 79],        // #3c3e4f (gently sunken ~14% below background)
+  inlineCodeBg: [84, 88, 110],    // #54586e (gently raised ~8% above background like classic Dracula)
   foreground: [248, 248, 242],    // #f8f8f2
   mutedForeground: [216, 222, 242] // #d8def2
 }
