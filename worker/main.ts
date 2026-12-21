@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { JsonValue, OrcaWorkerApi } from 'orca/worker'
 import { renderHtmlToVectorPdf } from './chrome-pdf'
+import {
+  cleanupLocalImageTransfer,
+  readLocalImageChunk,
+  resolveAndBufferLocalImage
+} from './local-images'
 import { listSendTargets, sendNotesToTarget, type SendTargetRequest } from './orca-agents'
 import {
   DEFAULT_THEME_SETTINGS,
@@ -41,7 +46,10 @@ const RPC_METHODS = {
   notesLoad: 'notes.load',
   notesSave: 'notes.save',
   notesListTargets: 'notes.listTargets',
-  notesSend: 'notes.send'
+  notesSend: 'notes.send',
+  imageResolve: 'image.resolve',
+  imageReadChunk: 'image.readChunk',
+  imageCleanup: 'image.cleanup'
 } as const
 
 interface PdfTransferSession {
@@ -106,6 +114,41 @@ async function readActiveWorkspaceId(orca: OrcaWorkerApi): Promise<string | null
     return typeof ctx?.workspaceId === 'string' && ctx.workspaceId ? ctx.workspaceId : null
   } catch {
     return null
+  }
+}
+
+/**
+ * Lists local Orca workspace root paths ordered with the currently focused workspace first.
+ *
+ * @param {OrcaWorkerApi} orca - Orca worker API handle.
+ * @returns {Promise<string[]>} Ordered unique local workspace paths.
+ */
+async function readLocalWorkspacePaths(orca: OrcaWorkerApi): Promise<string[]> {
+  try {
+    const [activeId, listRes] = await Promise.all([
+      readActiveWorkspaceId(orca),
+      orca.host.call('workspace.list')
+    ])
+    const localRows = (listRes?.workspaces ?? []).filter(
+      (ws) => typeof ws.path === 'string' && ws.path && (ws.hostId === 'local' || ws.hostId === null)
+    )
+    const ordered: string[] = []
+    const seen = new Set<string>()
+    const pushUnique = (wsPath: string): void => {
+      if (seen.has(wsPath)) return
+      seen.add(wsPath)
+      ordered.push(wsPath)
+    }
+    if (activeId) {
+      const focused = localRows.find((ws) => ws.id === activeId)
+      if (focused) pushUnique(focused.path)
+    }
+    for (const ws of localRows) {
+      pushUnique(ws.path)
+    }
+    return ordered
+  } catch {
+    return []
   }
 }
 
@@ -318,5 +361,59 @@ export default function activate(orca: OrcaWorkerApi): void {
       activeWorkspaceId,
       signal: context.signal
     })
+  })
+
+  orca.panels.handle(RPC_METHODS.imageResolve, async (input, context) => {
+    const payload = input as
+      | {
+          docKey?: string
+          rawSrc?: string
+          relativeSrcList?: string[]
+          docPrefix?: string
+          docLength?: number
+        }
+      | undefined
+    const rawSrc = typeof payload?.rawSrc === 'string' ? payload.rawSrc : ''
+    if (!rawSrc) {
+      return { found: false }
+    }
+    const workspacePaths = await readLocalWorkspacePaths(orca)
+    const result = await resolveAndBufferLocalImage({
+      docKey: typeof payload?.docKey === 'string' ? payload.docKey : '',
+      rawSrc,
+      relativeSrcList: Array.isArray(payload?.relativeSrcList)
+        ? payload.relativeSrcList.filter((item): item is string => typeof item === 'string')
+        : [],
+      docPrefix: typeof payload?.docPrefix === 'string' ? payload.docPrefix : '',
+      docLength: typeof payload?.docLength === 'number' && Number.isFinite(payload.docLength) ? payload.docLength : 0,
+      workspacePaths,
+      signal: context.signal
+    })
+    if (!result.found) {
+      return { found: false }
+    }
+    return {
+      found: true,
+      imageId: result.imageId ?? null,
+      mimeType: result.mimeType,
+      inlineBase64: result.inlineBase64 ?? null,
+      totalChunks: result.totalChunks,
+      totalBytes: result.totalBytes
+    }
+  })
+
+  orca.panels.handle(RPC_METHODS.imageReadChunk, (input) => {
+    const payload = input as { imageId?: string; index?: number } | undefined
+    const imageId = typeof payload?.imageId === 'string' ? payload.imageId : ''
+    const index = typeof payload?.index === 'number' ? payload.index : -1
+    return readLocalImageChunk(imageId, index)
+  })
+
+  orca.panels.handle(RPC_METHODS.imageCleanup, (input) => {
+    const payload = input as { imageId?: string } | undefined
+    if (typeof payload?.imageId === 'string') {
+      cleanupLocalImageTransfer(payload.imageId)
+    }
+    return { ok: true }
   })
 }

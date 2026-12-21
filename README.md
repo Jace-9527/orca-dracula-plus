@@ -31,6 +31,7 @@ An enhanced **Dracula** plugin for [Orca](https://orca.stably.ai/), combining an
 - Colored heading hierarchy:
   - `H1`: `#e06c75` · `H2`: `#e5c07b` · `H3`: `#61afef` · `H4`: `#98c379` · `H5`: `#c678dd`
 - Renders YAML Frontmatter as a collapsible properties card.
+- Loads local relative, absolute, and `file://` images via the plugin worker (and embeds them automatically when exporting HTML/PDF).
 - Styled bold text, inline code, fenced code blocks with syntax highlighting & one-click copy, blockquotes, GFM tables, task lists, anchor links, and Mermaid diagrams.
 - Built-in **Review Notes & Send to Agent**:
   - Select any text (even across bold/inline code) or hover a block's left `+` button to add notes with warm amber highlights.
@@ -49,7 +50,8 @@ orca-dracula-plus/
 │   ├── dracula-plus.json         # Soft Dracula app & editor theme (brightness 50)
 │   └── dracula-plus-charcoal.json # GitLab-style warm charcoal theme (brightness 85)
 ├── worker/
-│   ├── main.ts                   # Live theme brightness, HTML-to-PDF & review-notes RPC worker
+│   ├── main.ts                   # Live theme brightness, local images, HTML-to-PDF & review-notes RPC worker
+│   ├── local-images.ts           # Local disk image resolver & chunked base64 transfer
 │   ├── theme-generator.ts        # WCAG-safe 0-100 brightness & tone theme generator
 │   ├── chrome-pdf.ts             # Local headless Chromium vector PDF renderer
 │   └── orca-agents.ts            # Orca CLI bridge for listing/sending notes to agents

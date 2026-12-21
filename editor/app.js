@@ -47,6 +47,18 @@ const EXPORT_STRIP_SELECTORS = ['.code-copy-btn', '.preview-toolbar', '.md-block
 /** Selector matching annotatable Markdown content blocks inside the preview body. */
 const ANNOTATABLE_BLOCK_SELECTOR = 'h1, h2, h3, h4, h5, h6, p, li, blockquote, pre, tr'
 
+/** Maximum number of local images hydrated concurrently over the worker RPC bridge. */
+const IMAGE_HYDRATE_CONCURRENCY = 2
+
+/** Maximum retry attempts when Orca temporarily rate-limits panel RPC requests. */
+const IMAGE_RPC_MAX_RETRIES = 3
+
+/** Default backoff delay in milliseconds when a `rate_limited` error omits `retryAfterMs`. */
+const IMAGE_RPC_FALLBACK_RETRY_MS = 1000
+
+/** Prefix length sent to the worker to identify the exact Markdown file on disk. */
+const DOC_PREFIX_FINGERPRINT_LEN = 256
+
 /** Worker RPC method names matching `worker/main.ts`. */
 const WORKER_METHODS = {
   pdfBegin: 'pdf.begin',
@@ -57,7 +69,10 @@ const WORKER_METHODS = {
   notesLoad: 'notes.load',
   notesSave: 'notes.save',
   notesListTargets: 'notes.listTargets',
-  notesSend: 'notes.send'
+  notesSend: 'notes.send',
+  imageResolve: 'image.resolve',
+  imageReadChunk: 'image.readChunk',
+  imageCleanup: 'image.cleanup'
 }
 
 /** Human-readable Chinese status labels for agent sessions in the send dropdown. */
@@ -1167,6 +1182,221 @@ async function dispatchNotesToTarget(target, targetLabel) {
   }
 }
 
+/**
+ * Determines whether an `<img src>` points to a local relative, absolute, or `file://` image
+ * that must be resolved through the trusted worker instead of the isolated frame origin.
+ *
+ * @param {string} rawSrc - Raw `src` attribute from rendered Markdown.
+ * @returns {boolean} True when the image should be hydrated by the worker.
+ */
+function isLocalImageSrc(rawSrc) {
+  const trimmed = String(rawSrc || '').trim()
+  if (!trimmed) return false
+  const lower = trimmed.toLowerCase()
+  if (lower.startsWith('file://')) return true
+  if (
+    lower.startsWith('http://') ||
+    lower.startsWith('https://') ||
+    lower.startsWith('data:') ||
+    lower.startsWith('blob:') ||
+    lower.startsWith('mailto:') ||
+    lower.startsWith('javascript:') ||
+    trimmed.startsWith('//') ||
+    trimmed.startsWith('#')
+  ) {
+    return false
+  }
+  return true
+}
+
+/**
+ * Stashes local `<img>` sources before DOM mount so the isolated frame does not fire spurious 404 requests
+ * against the plugin bundle origin while the worker resolves the real local image paths.
+ *
+ * @param {HTMLElement} root - Detached wrapper container before mounting.
+ * @returns {Array<{ img: HTMLImageElement, rawSrc: string }>} Deferred local image targets.
+ */
+function prepareLocalImageTargets(root) {
+  const targets = []
+  for (const img of Array.from(root.querySelectorAll('img'))) {
+    const rawSrc = (img.getAttribute('src') || '').trim()
+    if (!isLocalImageSrc(rawSrc)) continue
+    img.dataset.localSrc = rawSrc
+    img.removeAttribute('src')
+    targets.push({ img, rawSrc })
+  }
+  return targets
+}
+
+/**
+ * Invokes a worker RPC with bounded automatic retry when Orca returns a `rate_limited` error.
+ *
+ * @param {{ request: (name: string, input?: unknown) => Promise<any> }} pluginBridge - Orca frame plugin bridge.
+ * @param {string} method - Worker RPC method name.
+ * @param {unknown} payload - Request input payload.
+ * @returns {Promise<any>} Resolved worker response.
+ */
+async function requestWorkerWithRateLimitRetry(pluginBridge, method, payload) {
+  for (let attempt = 0; attempt <= IMAGE_RPC_MAX_RETRIES; attempt++) {
+    try {
+      return await pluginBridge.request(method, payload)
+    } catch (err) {
+      const code = err && typeof err === 'object' && 'code' in err ? String(err.code) : ''
+      const msg = err instanceof Error ? err.message : String(err)
+      const isRateLimited =
+        code === 'rate_limited' || /too many panel requests|请求过多/i.test(msg)
+      if (!isRateLimited || attempt >= IMAGE_RPC_MAX_RETRIES) {
+        throw err
+      }
+      const retryAfterMs =
+        err && typeof err === 'object' && typeof err.retryAfterMs === 'number' && err.retryAfterMs > 0
+          ? Math.min(err.retryAfterMs, 5000)
+          : IMAGE_RPC_FALLBACK_RETRY_MS * (attempt + 1)
+      await new Promise((resolve) => setTimeout(resolve, retryAfterMs))
+    }
+  }
+  return null
+}
+
+/**
+ * Fetches one local image from the plugin worker (single inline RPC for images <= ~540 KiB,
+ * chunked fallback for larger images) and returns a data URL.
+ *
+ * @param {{
+ *   pluginBridge: { request: (name: string, input?: unknown) => Promise<any> },
+ *   docKey: string,
+ *   rawSrc: string,
+ *   relativeSrcList: string[],
+ *   docPrefix: string,
+ *   docLength: number
+ * }} params - Worker resolution payload.
+ * @returns {Promise<string | null>} Data URL string or null if not found.
+ */
+async function fetchLocalImageDataUrl({
+  pluginBridge,
+  docKey,
+  rawSrc,
+  relativeSrcList,
+  docPrefix,
+  docLength
+}) {
+  let imageId = null
+  let needsCleanup = false
+  try {
+    const res = await requestWorkerWithRateLimitRetry(pluginBridge, WORKER_METHODS.imageResolve, {
+      docKey,
+      rawSrc,
+      relativeSrcList,
+      docPrefix,
+      docLength
+    })
+    if (!res?.found || !res.mimeType) {
+      return null
+    }
+    if (typeof res.inlineBase64 === 'string' && res.inlineBase64.length > 0) {
+      return `data:${res.mimeType};base64,${res.inlineBase64}`
+    }
+    if (!res.imageId) {
+      return null
+    }
+    imageId = res.imageId
+    needsCleanup = true
+    const totalChunks = Number(res.totalChunks ?? 0)
+    if (!Number.isInteger(totalChunks) || totalChunks <= 0) {
+      return null
+    }
+    const parts = []
+    for (let index = 0; index < totalChunks; index++) {
+      const chunkRes = await requestWorkerWithRateLimitRetry(pluginBridge, WORKER_METHODS.imageReadChunk, {
+        imageId,
+        index
+      })
+      parts.push(chunkRes?.chunk ?? '')
+    }
+    needsCleanup = false
+    return `data:${res.mimeType};base64,${parts.join('')}`
+  } catch (err) {
+    console.warn('[dracula-preview] Failed to resolve local image:', rawSrc, err)
+    return null
+  } finally {
+    if (needsCleanup && imageId) {
+      void pluginBridge.request(WORKER_METHODS.imageCleanup, { imageId }).catch(() => undefined)
+    }
+  }
+}
+
+/**
+ * Hydrates all deferred local `<img>` elements via the trusted worker with bounded concurrency,
+ * deduplicating repeated `src` values and re-aligning margin note cards once images paint.
+ *
+ * @param {Array<{ img: HTMLImageElement, rawSrc: string }>} targets - Deferred local image nodes.
+ * @param {{ seq: number, docKey: string, markdownText: string }} context - Active render context.
+ */
+async function hydrateLocalImages(targets, { seq, docKey, markdownText }) {
+  if (!targets.length) return
+  const pluginBridge = window.orca?.plugin
+  if (!pluginBridge?.request) {
+    for (const { img, rawSrc } of targets) {
+      img.setAttribute('src', rawSrc)
+    }
+    return
+  }
+
+  const normalizedDoc = (markdownText || '').replaceAll('\r\n', '\n')
+  const docPrefix = normalizedDoc.slice(0, DOC_PREFIX_FINGERPRINT_LEN)
+  const docLength = normalizedDoc.length
+  const relativeSrcList = Array.from(
+    new Set(
+      targets
+        .map((item) => item.rawSrc)
+        .filter((src) => !src.startsWith('/') && !src.startsWith('~/') && !src.toLowerCase().startsWith('file://'))
+    )
+  )
+
+  const grouped = new Map()
+  for (const { img, rawSrc } of targets) {
+    const bucket = grouped.get(rawSrc) || []
+    bucket.push(img)
+    grouped.set(rawSrc, bucket)
+  }
+
+  const uniqueSrcs = Array.from(grouped.keys())
+  let cursor = 0
+  let loadedAny = false
+
+  const runWorkerSlot = async () => {
+    while (cursor < uniqueSrcs.length) {
+      if (seq !== renderSeq) return
+      const currentSrc = uniqueSrcs[cursor++]
+      const dataUrl = await fetchLocalImageDataUrl({
+        pluginBridge,
+        docKey,
+        rawSrc: currentSrc,
+        relativeSrcList,
+        docPrefix,
+        docLength
+      })
+      if (seq !== renderSeq) return
+      const imgs = grouped.get(currentSrc) || []
+      for (const img of imgs) {
+        if (dataUrl) {
+          img.addEventListener('load', () => scheduleMarginLayout(), { once: true })
+          img.src = dataUrl
+          loadedAny = true
+        } else {
+          img.setAttribute('src', currentSrc)
+        }
+      }
+    }
+  }
+
+  const slotCount = Math.min(IMAGE_HYDRATE_CONCURRENCY, uniqueSrcs.length)
+  await Promise.all(Array.from({ length: slotCount }, () => runWorkerSlot()))
+  if (loadedAny && seq === renderSeq) {
+    scheduleMarginLayout()
+  }
+}
+
 let renderSeq = 0
 
 async function renderMarkdown(markdownText) {
@@ -1181,6 +1411,7 @@ async function renderMarkdown(markdownText) {
   const wrapper = document.createElement('div')
   wrapper.innerHTML = typeof html === 'string' ? html : ''
   sanitizeTree(wrapper)
+  const localImageTargets = prepareLocalImageTargets(wrapper)
 
   if (frontmatterRaw !== null && frontmatterRaw.trim().length > 0) {
     wrapper.prepend(buildFrontmatterCard(frontmatterRaw))
@@ -1237,7 +1468,13 @@ async function renderMarkdown(markdownText) {
     refreshNotesUI()
   }
 
-  // Render Mermaid diagrams asynchronously
+  // Render Mermaid diagrams and hydrate local disk images asynchronously
+  const localImagesPromise = hydrateLocalImages(localImageTargets, {
+    seq,
+    docKey: nextDocKey,
+    markdownText: latestMarkdownText
+  })
+
   if (mermaidApi && mermaidBlocks.length > 0) {
     for (let i = 0; i < mermaidBlocks.length; i++) {
       if (seq !== renderSeq) return
@@ -1261,6 +1498,8 @@ async function renderMarkdown(markdownText) {
     }
     scheduleMarginLayout()
   }
+
+  await localImagesPromise
 }
 
 // Intercept clicks inside preview body: note highlights jump to Notes Rail; links open safely

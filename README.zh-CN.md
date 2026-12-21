@@ -31,6 +31,7 @@
 - 分级彩色标题：
   - `H1`：`#e06c75` · `H2`：`#e5c07b` · `H3`：`#61afef` · `H4`：`#98c379` · `H5`：`#c678dd`
 - 支持将顶部 YAML Frontmatter 渲染为可折叠属性卡片。
+- 支持通过插件 worker 自动解析并加载本地相对路径、绝对路径与 `file://` 图片（导出 HTML / PDF 时同步内嵌）。
 - 支持橙色粗体、绿色行内代码、代码块高亮与一键复制、引用块、GFM 表格、任务列表、页内锚点跳转以及 Mermaid 图表渲染。
 - 内置 **备注批注与一键发送给代理**：
   - 支持划词（兼容跨粗体/行内代码选区）或悬停段落左侧 `+` 添加备注，并在正文中以暖琥珀色高亮显示。
@@ -49,7 +50,8 @@ orca-dracula-plus/
 │   ├── dracula-plus.json         # 柔和版 Dracula 主题（亮度 50）
 │   └── dracula-plus-charcoal.json # GitLab 暖中灰主题（亮度 85）
 ├── worker/
-│   ├── main.ts                   # 实时亮度同步、分片 HTML→PDF 与备注持久化/发送 worker
+│   ├── main.ts                   # 实时亮度同步、本地图片解析、分片 HTML→PDF 与备注持久化/发送 worker
+│   ├── local-images.ts           # 本地磁盘图片定位与内联/分片 base64 传输
 │   ├── theme-generator.ts        # 带 WCAG 对比度保底的 0-100 亮度/基调主题生成器
 │   ├── chrome-pdf.ts             # 本机无头 Chromium 矢量 PDF 渲染
 │   └── orca-agents.ts            # Orca CLI 封装（拉取会话/代理与投递备注）
