@@ -59,16 +59,17 @@ const IMAGE_RPC_FALLBACK_RETRY_MS = 1000
 /** Prefix length sent to the worker to identify the exact Markdown file on disk. */
 const DOC_PREFIX_FINGERPRINT_LEN = 256
 
-/** Bounds for Orca editor zoom font size synchronization inside Dracula Preview. */
-const EDITOR_FONT_SIZE_MIN_PX = 10
-const EDITOR_FONT_SIZE_MAX_PX = 36
+/** Reference Orca editor font size (px) corresponding to 100% zoom, and zoom bounds for Dracula Preview. */
+const BASE_EDITOR_FONT_SIZE_PX = 14
+const PREVIEW_ZOOM_MIN = 0.65
+const PREVIEW_ZOOM_MAX = 2.5
 
 /** Host API method and event names used to follow Orca's editor zoom and font size. */
 const EDITOR_TYPOGRAPHY_METHOD = 'editor.readTypography'
 const EDITOR_TYPOGRAPHY_EVENT = 'editor.typography.changed'
 
-/** CSS custom property controlling the Markdown preview reading font size. */
-const BODY_FONT_SIZE_CSS_VAR = '--dp-body-font-size'
+/** CSS custom property controlling the overall proportional zoom scale of `.preview-body`. */
+const PREVIEW_ZOOM_CSS_VAR = '--dp-preview-zoom'
 
 /** Worker RPC method names matching `worker/main.ts`. */
 const WORKER_METHODS = {
@@ -129,6 +130,7 @@ let sendMenuOpen = false
 let isSendingNotes = false
 let toastTimer = null
 let layoutRafId = null
+let activePreviewZoom = 1
 
 marked.setOptions({
   gfm: true,
@@ -589,10 +591,11 @@ function layoutMarginCards() {
   }
 
   const stageTop = previewStageEl.getBoundingClientRect().top
+  const zoomScale = activePreviewZoom > 0 ? activePreviewZoom : 1
   const items = cards.map((card) => {
     const noteId = card.dataset.noteCardId || ''
     const anchor = findNoteAnchorElement(noteId)
-    const anchorTop = anchor ? Math.max(0, anchor.getBoundingClientRect().top - stageTop - 4) : 0
+    const anchorTop = anchor ? Math.max(0, (anchor.getBoundingClientRect().top - stageTop) / zoomScale - 4) : 0
     return {
       id: noteId,
       anchorTop,
@@ -1885,7 +1888,8 @@ exportHtmlBtn?.addEventListener('click', () => {
 })
 
 /**
- * Applies Orca's current editor typography (including editor zoom) to the preview reading font size
+ * Applies Orca's current editor zoom scale proportionally across `.preview-body`
+ * (scaling text, images, Mermaid diagrams, and reading column width together)
  * and re-aligns floating right-margin review note cards.
  *
  * @param {{ fontSize?: number } | null | undefined} typography - Typography snapshot from Orca host.
@@ -1893,9 +1897,10 @@ exportHtmlBtn?.addEventListener('click', () => {
 function applyEditorTypography(typography) {
   const rawSize = typography?.fontSize
   if (typeof rawSize !== 'number' || !Number.isFinite(rawSize)) return
-  const clamped = Math.min(EDITOR_FONT_SIZE_MAX_PX, Math.max(EDITOR_FONT_SIZE_MIN_PX, rawSize))
-  const rounded = Math.round(clamped * 10) / 10
-  document.documentElement.style.setProperty(BODY_FONT_SIZE_CSS_VAR, `${rounded}px`)
+  const rawScale = rawSize / BASE_EDITOR_FONT_SIZE_PX
+  const clamped = Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, rawScale))
+  activePreviewZoom = Math.round(clamped * 1000) / 1000
+  document.documentElement.style.setProperty(PREVIEW_ZOOM_CSS_VAR, String(activePreviewZoom))
   if (notesVisible && currentNotes.length > 0) {
     scheduleMarginLayout()
   }

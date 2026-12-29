@@ -13,7 +13,7 @@
   --dp-surface-subtle: color-mix(in srgb, var(--dp-bg) 92%, #000000);
   --dp-surface-raised: color-mix(in srgb, var(--dp-bg) 92%, #ffffff);
   --dp-table-stripe: color-mix(in srgb, var(--dp-bg) 96%, #000000);
-  --dp-body-font-size: 14.5px;
+  --dp-preview-zoom: 1;
 }
 
 * {
@@ -38,12 +38,12 @@ body {
 
 .preview-body {
   padding: 20px 32px 64px;
+  zoom: var(--dp-preview-zoom, 1);
 }
 
 .markdown-root {
-  max-width: max(920px, 64em);
+  max-width: 920px;
   margin: 0 auto;
-  font-size: var(--dp-body-font-size, 14.5px);
   overflow-wrap: break-word;
 }
 
@@ -269,7 +269,7 @@ body {
   align-items: flex-start;
   justify-content: center;
   gap: 28px;
-  max-width: 1220px;
+  width: 100%;
   margin: 0 auto;
 }
 
@@ -990,7 +990,6 @@ svg[id^="mermaid-"] {
 
   .markdown-root {
     max-width: none !important;
-    font-size: 14.5px !important;
   }
 
   .preview-toolbar,
@@ -1005,6 +1004,7 @@ svg[id^="mermaid-"] {
 
   .preview-body {
     padding: 0 !important;
+    zoom: 1 !important;
   }
 
   .md-note-highlight,
