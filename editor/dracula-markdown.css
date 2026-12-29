@@ -13,6 +13,7 @@
   --dp-surface-subtle: color-mix(in srgb, var(--dp-bg) 92%, #000000);
   --dp-surface-raised: color-mix(in srgb, var(--dp-bg) 92%, #ffffff);
   --dp-table-stripe: color-mix(in srgb, var(--dp-bg) 96%, #000000);
+  --dp-body-font-size: 14.5px;
 }
 
 * {
@@ -40,8 +41,9 @@ body {
 }
 
 .markdown-root {
-  max-width: 920px;
+  max-width: max(920px, 64em);
   margin: 0 auto;
+  font-size: var(--dp-body-font-size, 14.5px);
   overflow-wrap: break-word;
 }
 
@@ -913,7 +915,7 @@ svg[id^="mermaid-"] {
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 16px;
   margin: 0;
-  font-size: 13px;
+  font-size: 0.9em;
   line-height: 1.5;
 }
 
@@ -946,7 +948,7 @@ svg[id^="mermaid-"] {
   background-color: var(--dp-inline-code-bg);
   border: 1px solid var(--dp-inline-code-border);
   color: var(--dp-inline-code-fg);
-  font-size: 12px;
+  font-size: 0.83em;
 }
 
 .frontmatter-raw {
@@ -955,7 +957,7 @@ svg[id^="mermaid-"] {
   border: none;
   background: transparent;
   color: #abb2bf;
-  font-size: 13px;
+  font-size: 0.9em;
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -988,6 +990,7 @@ svg[id^="mermaid-"] {
 
   .markdown-root {
     max-width: none !important;
+    font-size: 14.5px !important;
   }
 
   .preview-toolbar,

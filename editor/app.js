@@ -59,6 +59,17 @@ const IMAGE_RPC_FALLBACK_RETRY_MS = 1000
 /** Prefix length sent to the worker to identify the exact Markdown file on disk. */
 const DOC_PREFIX_FINGERPRINT_LEN = 256
 
+/** Bounds for Orca editor zoom font size synchronization inside Dracula Preview. */
+const EDITOR_FONT_SIZE_MIN_PX = 10
+const EDITOR_FONT_SIZE_MAX_PX = 36
+
+/** Host API method and event names used to follow Orca's editor zoom and font size. */
+const EDITOR_TYPOGRAPHY_METHOD = 'editor.readTypography'
+const EDITOR_TYPOGRAPHY_EVENT = 'editor.typography.changed'
+
+/** CSS custom property controlling the Markdown preview reading font size. */
+const BODY_FONT_SIZE_CSS_VAR = '--dp-body-font-size'
+
 /** Worker RPC method names matching `worker/main.ts`. */
 const WORKER_METHODS = {
   pdfBegin: 'pdf.begin',
@@ -1872,6 +1883,56 @@ exportPdfBtn?.addEventListener('click', () => {
 exportHtmlBtn?.addEventListener('click', () => {
   void handleExportHtml()
 })
+
+/**
+ * Applies Orca's current editor typography (including editor zoom) to the preview reading font size
+ * and re-aligns floating right-margin review note cards.
+ *
+ * @param {{ fontSize?: number } | null | undefined} typography - Typography snapshot from Orca host.
+ */
+function applyEditorTypography(typography) {
+  const rawSize = typography?.fontSize
+  if (typeof rawSize !== 'number' || !Number.isFinite(rawSize)) return
+  const clamped = Math.min(EDITOR_FONT_SIZE_MAX_PX, Math.max(EDITOR_FONT_SIZE_MIN_PX, rawSize))
+  const rounded = Math.round(clamped * 10) / 10
+  document.documentElement.style.setProperty(BODY_FONT_SIZE_CSS_VAR, `${rounded}px`)
+  if (notesVisible && currentNotes.length > 0) {
+    scheduleMarginLayout()
+  }
+}
+
+/**
+ * Syncs initial editor zoom/typography from Orca and subscribes to live zoom updates.
+ * Gracefully degrades to the CSS default (`14.5px`) on older Orca hosts without `editor.readTypography`.
+ */
+function initEditorTypographySync() {
+  const orcaApi = window.orca
+  if (!orcaApi) return
+
+  const hostApi = orcaApi.host
+  const canReadTypography =
+    typeof hostApi?.call === 'function' &&
+    (typeof hostApi.has !== 'function' || hostApi.has(EDITOR_TYPOGRAPHY_METHOD))
+
+  if (canReadTypography) {
+    void hostApi
+      .call(EDITOR_TYPOGRAPHY_METHOD)
+      .then((typography) => applyEditorTypography(typography))
+      .catch(() => undefined)
+  }
+
+  if (typeof orcaApi.on === 'function') {
+    try {
+      orcaApi.on(EDITOR_TYPOGRAPHY_EVENT, (typography) => {
+        applyEditorTypography(typography)
+      })
+    } catch {
+      // Ignore on Orca versions predating `editor.typography.changed`.
+    }
+  }
+}
+
+initEditorTypographySync()
 
 // Connect to Orca's custom editor document channel
 const docApi = window.orca?.document
